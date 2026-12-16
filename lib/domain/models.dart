@@ -1,0 +1,256 @@
+/// Базові моделі: магазини, програми лояльності, знижки й результати розрахунку.
+library;
+
+/// Магазин, у якому можна купити товар.
+class Store {
+  final String id;
+  final String name;
+  final String domain;
+
+  const Store({required this.id, required this.name, required this.domain});
+}
+
+/// Вид програми лояльності.
+enum ProgramKind {
+  /// Бали обмінюються на промокоди партнерів (Укрзалізниця, Нова пошта, ПУМБ…).
+  pointsExchange,
+
+  /// Кешбек банківської картки (monobank…).
+  cardCashback,
+
+  /// Кешбек-сервіс, що працює через посилання (LetyShops, партнери Нової пошти…).
+  referralCashback,
+
+  /// Бонуси самого магазину, якими можна оплатити частину покупки.
+  storeBonus,
+
+  /// Клуб із промокодами без балів (IT Club…).
+  membership,
+}
+
+/// Програма лояльності з каталогу.
+class LoyaltyProgram {
+  final String id;
+  final String name;
+  final ProgramKind kind;
+
+  /// Назва балів, напр. «бали УЗ», «боксики». Null, якщо програма без балів.
+  final String? pointsName;
+
+  /// Для бонусів магазину: id магазину, де їх можна витратити.
+  final String? storeId;
+
+  const LoyaltyProgram({
+    required this.id,
+    required this.name,
+    required this.kind,
+    this.pointsName,
+    this.storeId,
+  });
+}
+
+/// «Слот» у замовленні. В одному замовленні може бути не більше однієї
+/// знижки на слот: один промокод, одна оплата бонусами, одна картка,
+/// один кешбек-сервіс.
+enum Slot { promoCode, storeBonus, paymentCashback, referralCashback }
+
+/// Як отримати / застосувати знижку.
+enum Redemption {
+  /// Ввести промокод на сайті магазину.
+  code,
+
+  /// Перейти в магазин за посиланням.
+  link,
+
+  /// Діє автоматично (оплата карткою, бонуси в кабінеті).
+  automatic,
+}
+
+/// Що саме дає знижка.
+enum BenefitType {
+  /// Відсоток від ціни.
+  percentOff,
+
+  /// Фіксована сума, грн.
+  fixedOff,
+
+  /// Відсоток кешбеку від сплаченої суми.
+  cashbackPercent,
+
+  /// Оплата частини покупки бонусами (1 бонус = 1 грн), до [Offer.maxSharePercent]
+  /// від ціни.
+  bonusPayment,
+}
+
+/// Одна конкретна знижка / пропозиція.
+class Offer {
+  final String id;
+  final String programId;
+  final String title;
+  final BenefitType type;
+
+  /// Відсоток або сума в гривнях залежно від [type].
+  final double value;
+
+  /// Магазини, де діє. Порожньо — у всіх.
+  final Set<String> storeIds;
+
+  /// Категорії товарів, де діє. Порожньо — на все.
+  final Set<String> categories;
+
+  /// Мінімальна сума замовлення, грн.
+  final double minOrder;
+
+  /// Максимальна знижка або кешбек, грн.
+  final double? maxBenefit;
+
+  /// Для [BenefitType.bonusPayment]: яку частку ціни можна покрити бонусами.
+  final double maxSharePercent;
+
+  /// Скільки балів програми коштує отримати цю знижку (0 — безкоштовно).
+  final int pointsCost;
+
+  final DateTime? validUntil;
+  final Redemption redemption;
+
+  /// Промокод (якщо вже отриманий) або посилання.
+  final String? code;
+  final String? url;
+
+  /// Слоти, з якими ця знижка НЕ поєднується.
+  final Set<Slot> notCombinableWith;
+
+  const Offer({
+    required this.id,
+    required this.programId,
+    required this.title,
+    required this.type,
+    required this.value,
+    this.storeIds = const {},
+    this.categories = const {},
+    this.minOrder = 0,
+    this.maxBenefit,
+    this.maxSharePercent = 100,
+    this.pointsCost = 0,
+    this.validUntil,
+    this.redemption = Redemption.code,
+    this.code,
+    this.url,
+    this.notCombinableWith = const {},
+  });
+
+  Slot slotFor(ProgramKind kind) {
+    switch (type) {
+      case BenefitType.percentOff:
+      case BenefitType.fixedOff:
+        return Slot.promoCode;
+      case BenefitType.bonusPayment:
+        return Slot.storeBonus;
+      case BenefitType.cashbackPercent:
+        return kind == ProgramKind.cardCashback
+            ? Slot.paymentCashback
+            : Slot.referralCashback;
+    }
+  }
+
+  bool isValidOn(DateTime day) =>
+      validUntil == null || !day.isAfter(validUntil!);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'programId': programId,
+        'title': title,
+        'type': type.name,
+        'value': value,
+        'storeIds': storeIds.toList(),
+        'categories': categories.toList(),
+        'minOrder': minOrder,
+        'maxBenefit': maxBenefit,
+        'maxSharePercent': maxSharePercent,
+        'pointsCost': pointsCost,
+        'validUntil': validUntil?.toIso8601String(),
+        'redemption': redemption.name,
+        'code': code,
+        'url': url,
+        'notCombinableWith': notCombinableWith.map((s) => s.name).toList(),
+      };
+
+  factory Offer.fromJson(Map<String, dynamic> j) => Offer(
+        id: j['id'] as String,
+        programId: j['programId'] as String,
+        title: j['title'] as String,
+        type: BenefitType.values.byName(j['type'] as String),
+        value: (j['value'] as num).toDouble(),
+        storeIds: {...(j['storeIds'] as List? ?? []).cast<String>()},
+        categories: {...(j['categories'] as List? ?? []).cast<String>()},
+        minOrder: (j['minOrder'] as num? ?? 0).toDouble(),
+        maxBenefit: (j['maxBenefit'] as num?)?.toDouble(),
+        maxSharePercent: (j['maxSharePercent'] as num? ?? 100).toDouble(),
+        pointsCost: (j['pointsCost'] as num? ?? 0).toInt(),
+        validUntil: j['validUntil'] == null
+            ? null
+            : DateTime.parse(j['validUntil'] as String),
+        redemption: Redemption.values.byName(j['redemption'] as String? ?? 'code'),
+        code: j['code'] as String?,
+        url: j['url'] as String?,
+        notCombinableWith: {
+          ...(j['notCombinableWith'] as List? ?? [])
+              .map((s) => Slot.values.byName(s as String)),
+        },
+      );
+}
+
+/// Пропозиція товару в магазині (результат пошуку цін).
+class PriceOffer {
+  final String storeId;
+  final String productTitle;
+  final double price;
+  final String category;
+  final String? url;
+
+  const PriceOffer({
+    required this.storeId,
+    required this.productTitle,
+    required this.price,
+    required this.category,
+    this.url,
+  });
+}
+
+/// Один крок у розбивці розрахунку.
+class Step {
+  final Offer offer;
+
+  /// Скільки гривень дав цей крок (знижка, оплата бонусами або кешбек).
+  final double amount;
+
+  const Step(this.offer, this.amount);
+}
+
+/// Найкращий спосіб купити товар в одному магазині.
+class PurchasePlan {
+  final PriceOffer priceOffer;
+  final List<Step> steps;
+
+  /// Скільки заплатити на касі.
+  final double payNow;
+
+  /// Скільки повернеться кешбеком пізніше.
+  final double cashback;
+
+  /// Скільки балів кожної програми буде витрачено.
+  final Map<String, int> pointsSpent;
+
+  const PurchasePlan({
+    required this.priceOffer,
+    required this.steps,
+    required this.payNow,
+    required this.cashback,
+    required this.pointsSpent,
+  });
+
+  /// Підсумкова вартість з урахуванням кешбеку.
+  double get effectivePrice => payNow - cashback;
+
+  double get saving => priceOffer.price - effectivePrice;
+}

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:http/http.dart' as http;
@@ -6,20 +8,25 @@ import 'data/app_state.dart';
 import 'data/monobank.dart';
 import 'data/price_search.dart';
 import 'data/store_sources.dart';
+import 'data/updates.dart';
 import 'ui/offers_page.dart';
 import 'ui/programs_page.dart';
 import 'ui/search_page.dart';
+import 'ui/update_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState();
   await state.load();
   final client = http.Client();
-  runApp(DiscountFinderApp(
-    state: state,
-    sources: defaultSources(client),
-    monobank: MonobankService(tokens: SecureTokenStore(), client: client),
-  ));
+  runApp(
+    DiscountFinderApp(
+      state: state,
+      sources: defaultSources(client),
+      monobank: MonobankService(tokens: SecureTokenStore(), client: client),
+      updates: Platform.isWindows ? UpdateChecker(client) : null,
+    ),
+  );
 }
 
 class DiscountFinderApp extends StatelessWidget {
@@ -27,11 +34,15 @@ class DiscountFinderApp extends StatelessWidget {
   final List<PriceSource> sources;
   final MonobankService? monobank;
 
+  /// Оновлення програми (лише Windows-версія з інсталятором).
+  final UpdateChecker? updates;
+
   const DiscountFinderApp({
     super.key,
     required this.state,
     this.sources = const [],
     this.monobank,
+    this.updates,
   });
 
   @override
@@ -43,7 +54,12 @@ class DiscountFinderApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D5B)),
         useMaterial3: true,
       ),
-      home: HomeShell(state: state, sources: sources, monobank: monobank),
+      home: HomeShell(
+        state: state,
+        sources: sources,
+        monobank: monobank,
+        updates: updates,
+      ),
     );
   }
 }
@@ -52,12 +68,14 @@ class HomeShell extends StatefulWidget {
   final AppState state;
   final List<PriceSource> sources;
   final MonobankService? monobank;
+  final UpdateChecker? updates;
 
   const HomeShell({
     super.key,
     required this.state,
     required this.sources,
     this.monobank,
+    this.updates,
   });
 
   @override
@@ -81,23 +99,39 @@ class _HomeShellState extends State<HomeShell> {
       OffersPage(state: widget.state),
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
-    final body = IndexedStack(index: _tab, children: pages);
+    final updates = widget.updates;
+    final body = Column(
+      children: [
+        UpdateBanner(
+          check: updates != null && updates.enabled ? updates.check : null,
+          install: (u) async => updates!.install(u),
+        ),
+        Expanded(
+          child: IndexedStack(index: _tab, children: pages),
+        ),
+      ],
+    );
 
     if (wide) {
       return Scaffold(
-        body: Row(children: [
-          NavigationRail(
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            labelType: NavigationRailLabelType.all,
-            destinations: [
-              for (final d in _destinations)
-                NavigationRailDestination(icon: Icon(d.$1), label: Text(d.$2)),
-            ],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: body),
-        ]),
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              labelType: NavigationRailLabelType.all,
+              destinations: [
+                for (final d in _destinations)
+                  NavigationRailDestination(
+                    icon: Icon(d.$1),
+                    label: Text(d.$2),
+                  ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: body),
+          ],
+        ),
       );
     }
     return Scaffold(

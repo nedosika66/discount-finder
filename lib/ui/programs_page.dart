@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
+import '../data/monobank.dart';
 import '../domain/catalog.dart';
 import '../domain/models.dart';
+import 'monobank_page.dart';
 
 /// Каталог програм лояльності: вмикаєте ті, що у вас є, і вводите баланс балів.
 class ProgramsPage extends StatelessWidget {
   final AppState state;
+  final MonobankService? monobank;
 
-  const ProgramsPage({super.key, required this.state});
+  const ProgramsPage({super.key, required this.state, this.monobank});
 
   static const _groups = [
     (ProgramKind.pointsExchange, 'Бали → промокоди партнерів'),
@@ -33,7 +36,7 @@ class ProgramsPage extends StatelessWidget {
             const SizedBox(height: 16),
             Text(g.$2, style: Theme.of(context).textTheme.titleMedium),
             for (final p in programs.where((p) => p.kind == g.$1))
-              _ProgramTile(state: state, program: p),
+              _ProgramTile(state: state, program: p, monobank: monobank),
           ],
         ],
       ),
@@ -44,8 +47,13 @@ class ProgramsPage extends StatelessWidget {
 class _ProgramTile extends StatelessWidget {
   final AppState state;
   final LoyaltyProgram program;
+  final MonobankService? monobank;
 
-  const _ProgramTile({required this.state, required this.program});
+  const _ProgramTile({
+    required this.state,
+    required this.program,
+    this.monobank,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +86,19 @@ class _ProgramTile extends StatelessWidget {
                 onChanged: (v) =>
                     state.setBalance(program.id, int.tryParse(v.trim()) ?? 0),
               ),
+            ),
+          ],
+          if (on && program.id == 'monobank' && monobank != null) ...[
+            const SizedBox(width: 12),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      MonobankPage(state: state, service: monobank!),
+                ),
+              ),
+              icon: const Icon(Icons.receipt_long),
+              label: const Text('Кешбек з виписки'),
             ),
           ],
         ]),

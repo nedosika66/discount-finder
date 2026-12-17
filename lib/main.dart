@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:http/http.dart' as http;
+
 import 'data/app_state.dart';
+import 'data/monobank.dart';
 import 'data/price_search.dart';
 import 'data/store_sources.dart';
 import 'ui/offers_page.dart';
@@ -11,17 +14,24 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState();
   await state.load();
-  runApp(DiscountFinderApp(state: state, sources: defaultSources()));
+  final client = http.Client();
+  runApp(DiscountFinderApp(
+    state: state,
+    sources: defaultSources(client),
+    monobank: MonobankService(tokens: SecureTokenStore(), client: client),
+  ));
 }
 
 class DiscountFinderApp extends StatelessWidget {
   final AppState state;
   final List<PriceSource> sources;
+  final MonobankService? monobank;
 
   const DiscountFinderApp({
     super.key,
     required this.state,
     this.sources = const [],
+    this.monobank,
   });
 
   @override
@@ -33,7 +43,7 @@ class DiscountFinderApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D5B)),
         useMaterial3: true,
       ),
-      home: HomeShell(state: state, sources: sources),
+      home: HomeShell(state: state, sources: sources, monobank: monobank),
     );
   }
 }
@@ -41,8 +51,14 @@ class DiscountFinderApp extends StatelessWidget {
 class HomeShell extends StatefulWidget {
   final AppState state;
   final List<PriceSource> sources;
+  final MonobankService? monobank;
 
-  const HomeShell({super.key, required this.state, required this.sources});
+  const HomeShell({
+    super.key,
+    required this.state,
+    required this.sources,
+    this.monobank,
+  });
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -61,7 +77,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = [
       SearchPage(state: widget.state, sources: widget.sources),
-      ProgramsPage(state: widget.state),
+      ProgramsPage(state: widget.state, monobank: widget.monobank),
       OffersPage(state: widget.state),
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;

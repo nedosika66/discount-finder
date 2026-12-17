@@ -1,0 +1,47 @@
+# Щоденна перевірка: чи шукають ціни всі магазини. Якщо якийсь зламався
+# (найчастіше — змінилася верстка сайту), відкриває задачу в репозиторії;
+# коли знову працює — закриває її. Один-два пошуки на магазин на добу.
+name: stores
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # 08:00–09:00 за Києвом
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - id: health
+        run: |
+          set +e
+          dart run tool/health.dart > report.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Задача в репозиторії
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Перевірка магазинів: пошук цін не працює'
+        run: |
+          open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ "${{ steps.health.outputs.code }}" != "0" ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body-file report.md
+            else
+              gh issue create --title "$TITLE" --body-file report.md
+            fi
+            exit 1
+          elif [ -n "$open" ]; then
+            gh issue comment "$open" --body "Усі магазини знову працюють."
+            gh issue close "$open"
+          fi

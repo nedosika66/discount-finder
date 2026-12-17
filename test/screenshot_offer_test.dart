@@ -2,6 +2,7 @@ import 'package:discount_finder/data/app_state.dart';
 import 'package:discount_finder/data/screen_text.dart';
 import 'package:discount_finder/domain/models.dart';
 import 'package:discount_finder/ui/offers_page.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,6 +77,22 @@ void main() {
     expect(o.type, BenefitType.percentOff);
     expect(o.value, 15);
     expect(o.storeIds, {'foxtrot'});
+  });
+
+  testWidgets('Ctrl+V одразу бере скріншот із буфера обміну',
+      (tester) async {
+    final state = AppState()..setProgramEnabled('fishka', true);
+    final reader = FakeReader(['Знижка 15% у Фокстрот']);
+    await tester.pumpWidget(MaterialApp(
+      home: OffersPage(state: state, screenText: reader, now: () => now),
+    ));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(reader.calls, [ScreenshotSource.clipboard]);
+    expect(find.text('Нова знижка зі скріншота'), findsOneWidget);
   });
 
   testWidgets('порожній буфер, чужий текст і помилка — повідомлення',

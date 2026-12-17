@@ -33,77 +33,108 @@ class OffersPage extends StatelessWidget {
         for (final o in state.offers) {
           byProgram.putIfAbsent(o.programId, () => []).add(o);
         }
-        return Scaffold(
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _edit(context, null),
-            icon: const Icon(Icons.add),
-            label: const Text('Додати знижку'),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            children: [
-              Row(children: [
-                Expanded(
-                  child: Text('Мої знижки',
-                      style: Theme.of(context).textTheme.headlineSmall),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _fromScreenshot(context),
-                  icon: const Icon(Icons.document_scanner_outlined),
-                  label: const Text('Зі скріншота'),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Перенесення даних',
-                  onSelected: (v) => v == 'export'
-                      ? _export(context)
-                      : _import(context),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                        value: 'export', child: Text('Експорт у буфер обміну')),
-                    PopupMenuItem(
-                        value: 'import', child: Text('Імпорт з буфера обміну')),
-                  ],
-                ),
-              ]),
-              if (soon.isNotEmpty)
-                Card(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: ListTile(
-                    leading: const Icon(Icons.timer_outlined),
-                    title: const Text('Скоро закінчуються'),
-                    subtitle: Text(soon
-                        .map((o) => '${o.title} — до ${date(o.validUntil!)}')
-                        .join('\n')),
-                  ),
-                ),
-              if (state.offers.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 32),
-                  child: Text(
-                    'Поки що знижок немає. Додайте промокод, кешбек картки '
-                    'або пропозицію, яку можна отримати за бали.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              for (final e in byProgram.entries) ...[
-                const SizedBox(height: 16),
-                Text(programById(e.key)?.name ?? e.key,
-                    style: Theme.of(context).textTheme.titleMedium),
-                for (final o in e.value)
-                  Card(
-                    child: ListTile(
-                      title: Text(o.title),
-                      subtitle: Text(_describe(o)),
-                      trailing: Text(benefitText(o),
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                      onTap: () => _edit(context, o),
-                    ),
-                  ),
-              ],
-            ],
+        // Ctrl+V — вставити скріншот пропозиції з буфера обміну.
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyV, control: true): () =>
+                _fromScreenshot(context, source: ScreenshotSource.clipboard),
+          },
+          child: Focus(
+            autofocus: true,
+            child: _scaffold(context, soon, byProgram),
           ),
         );
       },
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    List<Offer> soon,
+    Map<String, List<Offer>> byProgram,
+  ) {
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _edit(context, null),
+        icon: const Icon(Icons.add),
+        label: const Text('Додати знижку'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Мої знижки',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _fromScreenshot(context),
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: const Text('Зі скріншота'),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Перенесення даних',
+                onSelected: (v) =>
+                    v == 'export' ? _export(context) : _import(context),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'export',
+                    child: Text('Експорт у буфер обміну'),
+                  ),
+                  PopupMenuItem(
+                    value: 'import',
+                    child: Text('Імпорт з буфера обміну'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (soon.isNotEmpty)
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: const Text('Скоро закінчуються'),
+                subtitle: Text(
+                  soon
+                      .map((o) => '${o.title} — до ${date(o.validUntil!)}')
+                      .join('\n'),
+                ),
+              ),
+            ),
+          if (state.offers.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 32),
+              child: Text(
+                'Поки що знижок немає. Додайте промокод, кешбек картки '
+                'або пропозицію, яку можна отримати за бали.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          for (final e in byProgram.entries) ...[
+            const SizedBox(height: 16),
+            Text(
+              programById(e.key)?.name ?? e.key,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            for (final o in e.value)
+              Card(
+                child: ListTile(
+                  title: Text(o.title),
+                  subtitle: Text(_describe(o)),
+                  trailing: Text(
+                    benefitText(o),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onTap: () => _edit(context, o),
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -125,8 +156,11 @@ class OffersPage extends StatelessWidget {
   Future<void> _export(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: state.exportJson()));
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Дані скопійовано. Вставте їх на іншому пристрої.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Дані скопійовано. Вставте їх на іншому пристрої.'),
+        ),
+      );
     }
   }
 
@@ -144,21 +178,26 @@ class OffersPage extends StatelessWidget {
     }
   }
 
-  Future<void> _fromScreenshot(BuildContext context) async {
-    final source = await showDialog<ScreenshotSource>(
+  Future<void> _fromScreenshot(
+    BuildContext context, {
+    ScreenshotSource? source,
+  }) async {
+    source ??= await showDialog<ScreenshotSource>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Знижка зі скріншота'),
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text('Зробіть скріншот пропозиції в застосунку програми. '
-                'На комп\'ютері: Win+Shift+S копіює частину екрана в буфер '
-                'обміну. Знімок із телефона збережіть на комп\'ютер.'),
+            child: Text(
+              'Зробіть скріншот пропозиції в застосунку програми. '
+              'На комп\'ютері: Win+Shift+S копіює частину екрана в буфер '
+              'обміну, після цього тут можна просто натиснути Ctrl+V. '
+              'Знімок із телефона збережіть на комп\'ютер.',
+            ),
           ),
           SimpleDialogOption(
-            onPressed: () =>
-                Navigator.pop(context, ScreenshotSource.clipboard),
+            onPressed: () => Navigator.pop(context, ScreenshotSource.clipboard),
             child: const ListTile(
               leading: Icon(Icons.content_paste),
               title: Text('Вставити з буфера обміну'),
@@ -200,8 +239,10 @@ class OffersPage extends StatelessWidget {
     }
     final fallback = programs
         .map((p) => p.id)
-        .firstWhere(state.enabledPrograms.contains,
-            orElse: () => programs.first.id);
+        .firstWhere(
+          state.enabledPrograms.contains,
+          orElse: () => programs.first.id,
+        );
     await _edit(
       context,
       draft.toOffer(
@@ -212,12 +253,14 @@ class OffersPage extends StatelessWidget {
     );
   }
 
-  Future<void> _edit(BuildContext context, Offer? offer,
-      {bool fromScreenshot = false}) async {
+  Future<void> _edit(
+    BuildContext context,
+    Offer? offer, {
+    bool fromScreenshot = false,
+  }) async {
     final result = await showDialog<_EditResult>(
       context: context,
-      builder: (_) =>
-          OfferDialog(offer: offer, fromScreenshot: fromScreenshot),
+      builder: (_) => OfferDialog(offer: offer, fromScreenshot: fromScreenshot),
     );
     if (result == null) return;
     if (result.delete) {
@@ -234,9 +277,7 @@ class _EditResult {
   final bool delete;
 
   const _EditResult.save(this.offer) : delete = false;
-  const _EditResult.delete()
-      : offer = null,
-        delete = true;
+  const _EditResult.delete() : offer = null, delete = true;
 }
 
 class OfferDialog extends StatefulWidget {
@@ -259,8 +300,13 @@ class _OfferDialogState extends State<OfferDialog> {
   late Set<String> _stores;
   late Set<String> _categories;
   DateTime? _validUntil;
-  late final TextEditingController _title, _value, _minOrder, _maxBenefit,
-      _share, _points, _code;
+  late final TextEditingController _title,
+      _value,
+      _minOrder,
+      _maxBenefit,
+      _share,
+      _points,
+      _code;
 
   @override
   void initState() {
@@ -286,16 +332,15 @@ class _OfferDialogState extends State<OfferDialog> {
 
   /// Які види знижок має сенс пропонувати для програми.
   List<BenefitType> get _types => switch (_program.kind) {
-        ProgramKind.cardCashback ||
-        ProgramKind.referralCashback =>
-          [BenefitType.cashbackPercent],
-        ProgramKind.storeBonus => [
-            BenefitType.bonusPayment,
-            BenefitType.percentOff,
-            BenefitType.fixedOff
-          ],
-        _ => [BenefitType.fixedOff, BenefitType.percentOff],
-      };
+    ProgramKind.cardCashback ||
+    ProgramKind.referralCashback => [BenefitType.cashbackPercent],
+    ProgramKind.storeBonus => [
+      BenefitType.bonusPayment,
+      BenefitType.percentOff,
+      BenefitType.fixedOff,
+    ],
+    _ => [BenefitType.fixedOff, BenefitType.percentOff],
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -303,133 +348,163 @@ class _OfferDialogState extends State<OfferDialog> {
     final isBonus = _type == BenefitType.bonusPayment;
     final isCashback = _type == BenefitType.cashbackPercent;
     return AlertDialog(
-      title: Text(widget.fromScreenshot
-          ? 'Нова знижка зі скріншота'
-          : widget.offer == null
-              ? 'Нова знижка'
-              : 'Редагувати знижку'),
+      title: Text(
+        widget.fromScreenshot
+            ? 'Нова знижка зі скріншота'
+            : widget.offer == null
+            ? 'Нова знижка'
+            : 'Редагувати знижку',
+      ),
       content: SizedBox(
         width: 520,
         child: Form(
           key: _form,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (widget.fromScreenshot)
-                Text(
-                  'Перевірте поля: розпізнавання може помилятися, а програму, '
-                  'магазини й термін не завжди видно на скріншоті.',
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary),
-                ),
-              DropdownButtonFormField<String>(
-                initialValue: _programId,
-                decoration: const InputDecoration(labelText: 'Програма'),
-                items: [
-                  for (final p in programs)
-                    DropdownMenuItem(value: p.id, child: Text(p.name)),
-                ],
-                onChanged: (v) => setState(() {
-                  _programId = v!;
-                  final store = _program.storeId;
-                  if (store != null) _stores = {store};
-                }),
-              ),
-              TextFormField(
-                controller: _title,
-                decoration: const InputDecoration(
-                    labelText: 'Назва', hintText: 'напр. ROZETKA −200 ₴'),
-                validator: (v) =>
-                    (v ?? '').trim().isEmpty ? 'Вкажіть назву' : null,
-              ),
-              DropdownButtonFormField<BenefitType>(
-                initialValue: _type,
-                decoration: const InputDecoration(labelText: 'Що дає'),
-                items: [
-                  for (final t in _types)
-                    DropdownMenuItem(value: t, child: Text(_typeName(t))),
-                ],
-                onChanged: (v) => setState(() => _type = v!),
-              ),
-              if (!isBonus)
-                _numField(_value,
-                    _type == BenefitType.fixedOff ? 'Сума, ₴' : 'Відсоток, %',
-                    required: true),
-              if (isBonus)
-                _numField(_share, 'Скільки % ціни можна оплатити бонусами',
-                    required: true),
-              _numField(_maxBenefit,
-                  isCashback ? 'Макс. кешбек, ₴' : 'Макс. знижка, ₴'),
-              _numField(_minOrder, 'Мінімальна сума замовлення, ₴'),
-              if (_program.pointsName != null && !isBonus)
-                _numField(_points,
-                    'Скільки коштує в балах (${_program.pointsName}), 0 — вже отримано'),
-              if (!isCashback || _program.kind != ProgramKind.cardCashback)
-                DropdownButtonFormField<Redemption>(
-                  initialValue: _redemption,
-                  decoration:
-                      const InputDecoration(labelText: 'Як застосувати'),
-                  items: const [
-                    DropdownMenuItem(
-                        value: Redemption.code, child: Text('Промокод')),
-                    DropdownMenuItem(
-                        value: Redemption.link, child: Text('Посилання')),
-                    DropdownMenuItem(
-                        value: Redemption.automatic,
-                        child: Text('Автоматично')),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.fromScreenshot)
+                  Text(
+                    'Перевірте поля: розпізнавання може помилятися, а програму, '
+                    'магазини й термін не завжди видно на скріншоті.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                DropdownButtonFormField<String>(
+                  initialValue: _programId,
+                  decoration: const InputDecoration(labelText: 'Програма'),
+                  items: [
+                    for (final p in programs)
+                      DropdownMenuItem(value: p.id, child: Text(p.name)),
                   ],
-                  onChanged: (v) => setState(() => _redemption = v!),
+                  onChanged: (v) => setState(() {
+                    _programId = v!;
+                    final store = _program.storeId;
+                    if (store != null) _stores = {store};
+                  }),
                 ),
-              if (_redemption != Redemption.automatic &&
-                  _program.kind != ProgramKind.cardCashback)
                 TextFormField(
-                  controller: _code,
-                  decoration: InputDecoration(
+                  controller: _title,
+                  decoration: const InputDecoration(
+                    labelText: 'Назва',
+                    hintText: 'напр. ROZETKA −200 ₴',
+                  ),
+                  validator: (v) =>
+                      (v ?? '').trim().isEmpty ? 'Вкажіть назву' : null,
+                ),
+                DropdownButtonFormField<BenefitType>(
+                  initialValue: _type,
+                  decoration: const InputDecoration(labelText: 'Що дає'),
+                  items: [
+                    for (final t in _types)
+                      DropdownMenuItem(value: t, child: Text(_typeName(t))),
+                  ],
+                  onChanged: (v) => setState(() => _type = v!),
+                ),
+                if (!isBonus)
+                  _numField(
+                    _value,
+                    _type == BenefitType.fixedOff ? 'Сума, ₴' : 'Відсоток, %',
+                    required: true,
+                  ),
+                if (isBonus)
+                  _numField(
+                    _share,
+                    'Скільки % ціни можна оплатити бонусами',
+                    required: true,
+                  ),
+                _numField(
+                  _maxBenefit,
+                  isCashback ? 'Макс. кешбек, ₴' : 'Макс. знижка, ₴',
+                ),
+                _numField(_minOrder, 'Мінімальна сума замовлення, ₴'),
+                if (_program.pointsName != null && !isBonus)
+                  _numField(
+                    _points,
+                    'Скільки коштує в балах (${_program.pointsName}), 0 — вже отримано',
+                  ),
+                if (!isCashback || _program.kind != ProgramKind.cardCashback)
+                  DropdownButtonFormField<Redemption>(
+                    initialValue: _redemption,
+                    decoration: const InputDecoration(
+                      labelText: 'Як застосувати',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: Redemption.code,
+                        child: Text('Промокод'),
+                      ),
+                      DropdownMenuItem(
+                        value: Redemption.link,
+                        child: Text('Посилання'),
+                      ),
+                      DropdownMenuItem(
+                        value: Redemption.automatic,
+                        child: Text('Автоматично'),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _redemption = v!),
+                  ),
+                if (_redemption != Redemption.automatic &&
+                    _program.kind != ProgramKind.cardCashback)
+                  TextFormField(
+                    controller: _code,
+                    decoration: InputDecoration(
                       labelText: _redemption == Redemption.link
                           ? 'Посилання'
-                          : 'Промокод (якщо вже є)'),
-                ),
-              const SizedBox(height: 12),
-              _chips('Магазини (нічого не вибрано — усі)', {
-                for (final s in stores) s.id: s.name,
-              }, _stores),
-              _chips('Категорії (нічого не вибрано — усі)', categories,
-                  _categories),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(
-                  child: Text(_validUntil == null
-                      ? 'Без терміну дії'
-                      : 'Діє до ${date(_validUntil!)}'),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    final now = DateTime.now();
-                    final d = await showDatePicker(
-                      context: context,
-                      firstDate: now.subtract(const Duration(days: 1)),
-                      lastDate: now.add(const Duration(days: 3650)),
-                      initialDate: _validUntil ?? now,
-                    );
-                    if (d != null) setState(() => _validUntil = d);
-                  },
-                  child: const Text('Термін дії'),
-                ),
-                if (_validUntil != null)
-                  IconButton(
-                    tooltip: 'Прибрати термін',
-                    onPressed: () => setState(() => _validUntil = null),
-                    icon: const Icon(Icons.close),
+                          : 'Промокод (якщо вже є)',
+                    ),
                   ),
-              ]),
-            ]),
+                const SizedBox(height: 12),
+                _chips('Магазини (нічого не вибрано — усі)', {
+                  for (final s in stores) s.id: s.name,
+                }, _stores),
+                _chips(
+                  'Категорії (нічого не вибрано — усі)',
+                  categories,
+                  _categories,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _validUntil == null
+                            ? 'Без терміну дії'
+                            : 'Діє до ${date(_validUntil!)}',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final now = DateTime.now();
+                        final d = await showDatePicker(
+                          context: context,
+                          firstDate: now.subtract(const Duration(days: 1)),
+                          lastDate: now.add(const Duration(days: 3650)),
+                          initialDate: _validUntil ?? now,
+                        );
+                        if (d != null) setState(() => _validUntil = d);
+                      },
+                      child: const Text('Термін дії'),
+                    ),
+                    if (_validUntil != null)
+                      IconButton(
+                        tooltip: 'Прибрати термін',
+                        onPressed: () => setState(() => _validUntil = null),
+                        icon: const Icon(Icons.close),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
       actions: [
         if (widget.offer != null && !widget.fromScreenshot)
           TextButton(
-            onPressed: () =>
-                Navigator.pop(context, const _EditResult.delete()),
+            onPressed: () => Navigator.pop(context, const _EditResult.delete()),
             child: const Text('Видалити'),
           ),
         TextButton(
@@ -441,8 +516,11 @@ class _OfferDialogState extends State<OfferDialog> {
     );
   }
 
-  Widget _numField(TextEditingController c, String label,
-      {bool required = false}) {
+  Widget _numField(
+    TextEditingController c,
+    String label, {
+    bool required = false,
+  }) {
     return TextFormField(
       controller: c,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -456,28 +534,36 @@ class _OfferDialogState extends State<OfferDialog> {
   }
 
   Widget _chips(String label, Map<String, String> items, Set<String> selected) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: Theme.of(context).textTheme.labelLarge),
-      const SizedBox(height: 4),
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final e in items.entries)
-          FilterChip(
-            label: Text(e.value),
-            selected: selected.contains(e.key),
-            onSelected: (v) => setState(
-                () => v ? selected.add(e.key) : selected.remove(e.key)),
-          ),
-      ]),
-      const SizedBox(height: 8),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final e in items.entries)
+              FilterChip(
+                label: Text(e.value),
+                selected: selected.contains(e.key),
+                onSelected: (v) => setState(
+                  () => v ? selected.add(e.key) : selected.remove(e.key),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
   }
 
   static String _typeName(BenefitType t) => switch (t) {
-        BenefitType.fixedOff => 'Знижка в гривнях',
-        BenefitType.percentOff => 'Знижка у відсотках',
-        BenefitType.cashbackPercent => 'Кешбек у відсотках',
-        BenefitType.bonusPayment => 'Оплата частини покупки бонусами',
-      };
+    BenefitType.fixedOff => 'Знижка в гривнях',
+    BenefitType.percentOff => 'Знижка у відсотках',
+    BenefitType.cashbackPercent => 'Кешбек у відсотках',
+    BenefitType.bonusPayment => 'Оплата частини покупки бонусами',
+  };
 
   double? _d(TextEditingController c) =>
       double.tryParse(c.text.trim().replaceAll(',', '.'));
@@ -486,7 +572,8 @@ class _OfferDialogState extends State<OfferDialog> {
     if (!_form.currentState!.validate()) return;
     final code = _code.text.trim();
     final offer = Offer(
-      id: widget.offer?.id ??
+      id:
+          widget.offer?.id ??
           DateTime.now().microsecondsSinceEpoch.toRadixString(36),
       programId: _programId,
       title: _title.text.trim(),
@@ -496,8 +583,7 @@ class _OfferDialogState extends State<OfferDialog> {
       categories: _categories,
       minOrder: _d(_minOrder) ?? 0,
       maxBenefit: _d(_maxBenefit),
-      maxSharePercent:
-          _type == BenefitType.bonusPayment ? _d(_share)! : 100,
+      maxSharePercent: _type == BenefitType.bonusPayment ? _d(_share)! : 100,
       pointsCost: (_d(_points) ?? 0).round(),
       validUntil: _validUntil,
       redemption: _program.kind == ProgramKind.cardCashback

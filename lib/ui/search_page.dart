@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -85,21 +86,22 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void _select(ProductGroup? group) => setState(() {
-        _selected = group;
-        _clearManual();
-      });
+    _selected = group;
+    _clearManual();
+  });
 
   List<PriceOffer> get _manualPrices => [
-        for (final e in _manual.entries)
-          if (parsePrice(e.value.text) case final p?)
-            PriceOffer(
-              storeId: e.key,
-              productTitle: _selected?.title ??
-                  (_query.text.trim().isEmpty ? 'Товар' : _query.text.trim()),
-              price: p,
-              category: _category,
-            ),
-      ];
+    for (final e in _manual.entries)
+      if (parsePrice(e.value.text) case final p?)
+        PriceOffer(
+          storeId: e.key,
+          productTitle:
+              _selected?.title ??
+              (_query.text.trim().isEmpty ? 'Товар' : _query.text.trim()),
+          price: p,
+          category: _category,
+        ),
+  ];
 
   /// Найвигідніший план у кожному магазині. Ціна, введена вручну, замінює
   /// знайдену в тому ж магазині.
@@ -128,7 +130,10 @@ class _SearchPageState extends State<SearchPage> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Де купити найвигідніше', style: theme.textTheme.headlineSmall),
+            Text(
+              'Де купити найвигідніше',
+              style: theme.textTheme.headlineSmall,
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: _query,
@@ -151,14 +156,17 @@ class _SearchPageState extends State<SearchPage> {
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(spacing: 6, children: [
-              for (final c in categories.entries)
-                ChoiceChip(
-                  label: Text(c.value),
-                  selected: _category == c.key,
-                  onSelected: (_) => setState(() => _category = c.key),
-                ),
-            ]),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final c in categories.entries)
+                  ChoiceChip(
+                    label: Text(c.value),
+                    selected: _category == c.key,
+                    onSelected: (_) => setState(() => _category = c.key),
+                  ),
+              ],
+            ),
             if (_failed.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -192,39 +200,47 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _manualEntry() => ExpansionTile(
-        title: const Text('Ввести ціни вручну'),
-        subtitle: widget.sources.isEmpty || _manualStores.isEmpty
-            ? null
-            : Text('Не шукаємо автоматично: '
-                '${_manualStores.map((s) => s.name).join(', ')}'),
-        initiallyExpanded: widget.sources.isEmpty,
+    title: const Text('Ввести ціни вручну'),
+    subtitle: widget.sources.isEmpty || _manualStores.isEmpty
+        ? null
+        : Text(
+            'Не шукаємо автоматично: '
+            '${_manualStores.map((s) => s.name).join(', ')}',
+          ),
+    initiallyExpanded: widget.sources.isEmpty,
+    children: [
+      Wrap(
+        spacing: 12,
+        runSpacing: 8,
         children: [
-          Wrap(spacing: 12, runSpacing: 8, children: [
-            for (final s in stores)
-              SizedBox(
-                width: 160,
-                child: TextField(
-                  controller: _manual[s.id],
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: s.name,
-                    suffixText: '₴',
-                    isDense: true,
-                  ),
+          for (final s in stores)
+            SizedBox(
+              width: 160,
+              child: TextField(
+                controller: _manual[s.id],
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: s.name,
+                  suffixText: '₴',
+                  isDense: true,
                 ),
               ),
-          ]),
-          const SizedBox(height: 12),
+            ),
         ],
-      );
+      ),
+      const SizedBox(height: 12),
+    ],
+  );
 
   List<Widget> _results(ThemeData theme) {
     if (_searched == null || _loading) return const [];
     if (_groups.isEmpty) {
       return [
-        Text('За запитом «$_searched» нічого не знайдено. '
-            'Спробуйте коротший запит, напр. лише модель.'),
+        Text(
+          'За запитом «$_searched» нічого не знайдено. '
+          'Спробуйте коротший запит, напр. лише модель.',
+        ),
       ];
     }
     return [
@@ -268,61 +284,125 @@ class PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final store = storeById(plan.priceOffer.storeId);
-    final medal = switch (place) { 1 => '🥇', 2 => '🥈', 3 => '🥉', _ => '$place.' };
+    final medal = switch (place) {
+      1 => '🥇',
+      2 => '🥈',
+      3 => '🥉',
+      _ => '$place.',
+    };
     final url = plan.priceOffer.url;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Text('$medal ', style: theme.textTheme.titleLarge),
-            Expanded(
-              child: Text(store?.name ?? plan.priceOffer.storeId,
-                  style: theme.textTheme.titleLarge),
-            ),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(uah(plan.effectivePrice),
-                  style: theme.textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.bold)),
-              if (plan.saving > 0)
-                Text(
-                  '${uah(plan.priceOffer.price)} → економія ${uah(plan.saving)}',
-                  style: theme.textTheme.bodySmall,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('$medal ', style: theme.textTheme.titleLarge),
+                Expanded(
+                  child: Text(
+                    store?.name ?? plan.priceOffer.storeId,
+                    style: theme.textTheme.titleLarge,
+                  ),
                 ),
-            ]),
-          ]),
-          Text(plan.priceOffer.productTitle, style: theme.textTheme.bodySmall),
-          if (plan.steps.isNotEmpty) ...[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      uah(plan.effectivePrice),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (plan.saving > 0)
+                      Text(
+                        '${uah(plan.priceOffer.price)} → економія ${uah(plan.saving)}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            Text(
+              plan.priceOffer.productTitle,
+              style: theme.textTheme.bodySmall,
+            ),
+            if (plan.steps.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (var i = 0; i < plan.steps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${i + 1}) ${stepInstruction(plan.steps[i])}',
+                        ),
+                      ),
+                      ..._stepActions(context, plan.steps[i].offer),
+                    ],
+                  ),
+                ),
+            ] else
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Ваші знижки тут не діють.'),
+              ),
             const SizedBox(height: 8),
-            for (var i = 0; i < plan.steps.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text('${i + 1}) ${stepInstruction(plan.steps[i])}'),
-              ),
-          ] else
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('Ваші знижки тут не діють.'),
+            Wrap(
+              spacing: 16,
+              children: [
+                Text('На касі: ${uah(plan.payNow)}'),
+                if (plan.cashback > 0) Text('Кешбек: ${uah(plan.cashback)}'),
+                for (final e in plan.pointsSpent.entries)
+                  Text(
+                    'Витрачено (${programById(e.key)?.pointsName ?? 'бали'}): '
+                    '${e.value}',
+                  ),
+              ],
             ),
-          const SizedBox(height: 8),
-          Wrap(spacing: 16, children: [
-            Text('На касі: ${uah(plan.payNow)}'),
-            if (plan.cashback > 0) Text('Кешбек: ${uah(plan.cashback)}'),
-            for (final e in plan.pointsSpent.entries)
-              Text('Витрачено (${programById(e.key)?.pointsName ?? 'бали'}): '
-                  '${e.value}'),
-          ]),
-          if (url != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => launchUrl(Uri.parse(url)),
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('Відкрити в магазині'),
+            if (url != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => launchUrl(Uri.parse(url)),
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Відкрити в магазині'),
+                ),
               ),
-            ),
-        ]),
+          ],
+        ),
       ),
     );
+  }
+
+  /// Кнопки біля кроку: скопіювати промокод або відкрити посилання знижки.
+  List<Widget> _stepActions(BuildContext context, Offer o) {
+    final code = o.redemption == Redemption.code ? o.code : null;
+    final link = o.redemption == Redemption.link ? o.url : null;
+    return [
+      if (code != null)
+        TextButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: code));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(content: Text('Промокод $code скопійовано.')),
+                );
+            }
+          },
+          icon: const Icon(Icons.copy, size: 18),
+          label: const Text('Копіювати'),
+        ),
+      if (link != null && Uri.tryParse(link)?.hasScheme == true)
+        TextButton.icon(
+          onPressed: () => launchUrl(Uri.parse(link)),
+          icon: const Icon(Icons.open_in_new, size: 18),
+          label: const Text('Посилання'),
+        ),
+    ];
   }
 }

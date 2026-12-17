@@ -42,6 +42,8 @@ target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 # Розпізнавання тексту (Windows.Media.Ocr через C++/WinRT). Окрема бібліотека:
 # C++/WinRT потребує винятків і C++20, а стандартні налаштування їх вимикають.
 add_library(ocr STATIC "ocr.cpp")
+# Не класти ocr.lib поруч із exe: ця папка — готова програма.
+set_target_properties(ocr PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ocr")
 target_compile_features(ocr PRIVATE cxx_std_20)
 target_compile_options(ocr PRIVATE /W3 /EHsc /utf-8 /bigobj)
 target_compile_definitions(ocr PRIVATE "NOMINMAX" "WIN32_LEAN_AND_MEAN")

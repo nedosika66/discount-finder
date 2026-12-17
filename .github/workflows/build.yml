@@ -33,3 +33,18 @@ jobs:
         with:
           name: discount-finder-windows
           path: discount-finder-windows.zip
+      - name: Installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if ($iscc) { $iscc = $iscc.Source } else {
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          }
+          & $iscc "/DAppVersion=$version" windows\installer\discount_finder.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: discount-finder-installer
+          path: build/installer/*.exe

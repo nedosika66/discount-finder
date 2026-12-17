@@ -22,7 +22,7 @@ void main() {
       validUntil: DateTime(2026, 12, 20),
       notCombinableWith: const {Slot.referralCashback},
     ));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await a.saved;
 
     final b = AppState();
     await b.load(dir: dir);
@@ -32,6 +32,29 @@ void main() {
     expect(o.pointsCost, 500);
     expect(o.validUntil, DateTime(2026, 12, 20));
     expect(o.notCombinableWith, {Slot.referralCashback});
+    await dir.delete(recursive: true);
+  });
+
+  test('багато швидких змін: у файлі остання, тимчасового файлу немає', () async {
+    final dir = await Directory.systemTemp.createTemp('wallet');
+    final a = AppState();
+    await a.load(dir: dir);
+    for (var i = 1; i <= 200; i++) {
+      a.setBalance('uz', i);
+      if (i % 20 == 0) await Future<void>.delayed(Duration.zero);
+    }
+    await a.saved;
+
+    final b = AppState();
+    await b.load(dir: dir);
+    expect(b.balances, {'uz': 200});
+    expect(dir.listSync().length, 1);
+
+    // Після паузи запис запускається знову.
+    a.setBalance('uz', 7);
+    await a.saved;
+    await b.load(dir: dir);
+    expect(b.balances, {'uz': 7});
     await dir.delete(recursive: true);
   });
 

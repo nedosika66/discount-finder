@@ -14,6 +14,8 @@ class AppState extends ChangeNotifier {
   final List<Offer> offers = [];
 
   File? _file;
+  Future<void>? _saving;
+  bool _unsaved = false;
 
   Wallet get wallet => Wallet(
         enabledPrograms: enabledPrograms,
@@ -91,9 +93,30 @@ class AppState extends ChangeNotifier {
     if (save) _save();
   }
 
-  Future<void> _save() async {
+  /// Завершується, коли всі зміни записано на диск.
+  Future<void> get saved => _saving ?? Future.value();
+
+  /// Записи йдуть по одному: одночасні могли б перемішатися у файлі.
+  /// Зміни, зроблені під час запису, потрапляють у наступний.
+  Future<void> _save() {
     final f = _file;
-    if (f == null) return;
-    await f.writeAsString(exportJson());
+    if (f == null) return Future.value();
+    _unsaved = true;
+    return _saving ??= _writeAll(f);
+  }
+
+  Future<void> _writeAll(File file) async {
+    try {
+      while (_unsaved) {
+        _unsaved = false;
+        // Через тимчасовий файл: якщо програму закриють посеред запису,
+        // попередні дані лишаться цілими.
+        final tmp = File('${file.path}.tmp');
+        await tmp.writeAsString(exportJson(), flush: true);
+        await tmp.rename(file.path);
+      }
+    } finally {
+      _saving = null;
+    }
   }
 }

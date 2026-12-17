@@ -210,7 +210,9 @@ class ProductKey {
       .replaceAllMapped(RegExp(r'\(([^)]*)\)'),
           (m) => _isCode(m[1]!.trim().toLowerCase()) ? '' : m[0]!)
       .replaceAll(_colorWords, '')
-      .replaceAll(RegExp(r'\(\s*\)'), '')
+      .replaceAll(RegExp(r'\(\s*\)|\[\s*\]'), '')
+      .replaceAllMapped(RegExp(r'([(\[])\s+|\s+([)\]])'),
+          (m) => m[1] ?? m[2]!)
       .replaceAll(RegExp(r'\s+'), ' ')
       .replaceAll(RegExp(r'[\s/]+$'), '')
       .trim();

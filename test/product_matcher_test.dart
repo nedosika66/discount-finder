@@ -94,6 +94,14 @@ void main() {
     expect(found('sony dualsense', 'Геймпад DualSense для PS5'), isTrue);
   });
 
+  test('назва групи без кольору й зайвих пробілів', () {
+    String t(String s) => ProductKey.withoutColorAndCode(s);
+    expect(t('Геймпад Dualsense BT (Icon Blue Limited Edition) (1000053187)'),
+        'Геймпад Dualsense BT (Limited Edition)');
+    expect(t('Навушники Sony [Limited Black]'), 'Навушники Sony [Limited]');
+    expect(t('Геймпад DualSense (Midnight Black)'), 'Геймпад DualSense');
+  });
+
   test('групи: більше магазинів — вище, зайве відкинуто', () {
     PriceOffer o(String store, String title, double price) => PriceOffer(
         storeId: store, productTitle: title, price: price, category: 'x');

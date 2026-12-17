@@ -2,15 +2,26 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
+import '../data/screen_text.dart';
 import '../domain/catalog.dart';
 import '../domain/models.dart';
+import '../domain/offer_text.dart';
 import 'format.dart';
 
 /// Список знижок користувача з додаванням, редагуванням і нагадуваннями.
 class OffersPage extends StatelessWidget {
   final AppState state;
+  final ScreenTextReader screenText;
 
-  const OffersPage({super.key, required this.state});
+  /// Поточний час (у тестах — фіксований).
+  final DateTime Function() now;
+
+  const OffersPage({
+    super.key,
+    required this.state,
+    this.screenText = const WindowsScreenTextReader(),
+    this.now = DateTime.now,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +46,11 @@ class OffersPage extends StatelessWidget {
                 Expanded(
                   child: Text('Мої знижки',
                       style: Theme.of(context).textTheme.headlineSmall),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _fromScreenshot(context),
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  label: const Text('Зі скріншота'),
                 ),
                 PopupMenuButton<String>(
                   tooltip: 'Перенесення даних',
@@ -128,10 +144,80 @@ class OffersPage extends StatelessWidget {
     }
   }
 
-  Future<void> _edit(BuildContext context, Offer? offer) async {
+  Future<void> _fromScreenshot(BuildContext context) async {
+    final source = await showDialog<ScreenshotSource>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Знижка зі скріншота'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text('Зробіть скріншот пропозиції в застосунку програми. '
+                'На комп\'ютері: Win+Shift+S копіює частину екрана в буфер '
+                'обміну. Знімок із телефона збережіть на комп\'ютер.'),
+          ),
+          SimpleDialogOption(
+            onPressed: () =>
+                Navigator.pop(context, ScreenshotSource.clipboard),
+            child: const ListTile(
+              leading: Icon(Icons.content_paste),
+              title: Text('Вставити з буфера обміну'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, ScreenshotSource.file),
+            child: const ListTile(
+              leading: Icon(Icons.image_outlined),
+              title: Text('Вибрати файл зображення'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (source == null || !context.mounted) return;
+
+    void say(String text) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    List<String>? texts;
+    try {
+      texts = await screenText.read(source);
+    } on ScreenTextException catch (e) {
+      if (context.mounted) say(e.message);
+      return;
+    }
+    if (!context.mounted) return;
+    if (texts == null) {
+      if (source == ScreenshotSource.clipboard) {
+        say('У буфері обміну немає зображення.');
+      }
+      return;
+    }
+    final draft = parseOfferText(texts, now: now());
+    if (draft.found == 0 && draft.value == null) {
+      say('На зображенні не знайшлося тексту пропозиції.');
+      return;
+    }
+    final fallback = programs
+        .map((p) => p.id)
+        .firstWhere(state.enabledPrograms.contains,
+            orElse: () => programs.first.id);
+    await _edit(
+      context,
+      draft.toOffer(
+        id: now().microsecondsSinceEpoch.toRadixString(36),
+        fallbackProgram: fallback,
+      ),
+      fromScreenshot: true,
+    );
+  }
+
+  Future<void> _edit(BuildContext context, Offer? offer,
+      {bool fromScreenshot = false}) async {
     final result = await showDialog<_EditResult>(
       context: context,
-      builder: (_) => OfferDialog(offer: offer),
+      builder: (_) =>
+          OfferDialog(offer: offer, fromScreenshot: fromScreenshot),
     );
     if (result == null) return;
     if (result.delete) {
@@ -156,7 +242,10 @@ class _EditResult {
 class OfferDialog extends StatefulWidget {
   final Offer? offer;
 
-  const OfferDialog({super.key, this.offer});
+  /// [offer] — чернетка, розпізнана зі скріншота, а не наявна знижка.
+  final bool fromScreenshot;
+
+  const OfferDialog({super.key, this.offer, this.fromScreenshot = false});
 
   @override
   State<OfferDialog> createState() => _OfferDialogState();
@@ -214,13 +303,24 @@ class _OfferDialogState extends State<OfferDialog> {
     final isBonus = _type == BenefitType.bonusPayment;
     final isCashback = _type == BenefitType.cashbackPercent;
     return AlertDialog(
-      title: Text(widget.offer == null ? 'Нова знижка' : 'Редагувати знижку'),
+      title: Text(widget.fromScreenshot
+          ? 'Нова знижка зі скріншота'
+          : widget.offer == null
+              ? 'Нова знижка'
+              : 'Редагувати знижку'),
       content: SizedBox(
         width: 520,
         child: Form(
           key: _form,
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.fromScreenshot)
+                Text(
+                  'Перевірте поля: розпізнавання може помилятися, а програму, '
+                  'магазини й термін не завжди видно на скріншоті.',
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary),
+                ),
               DropdownButtonFormField<String>(
                 initialValue: _programId,
                 decoration: const InputDecoration(labelText: 'Програма'),
@@ -326,7 +426,7 @@ class _OfferDialogState extends State<OfferDialog> {
         ),
       ),
       actions: [
-        if (widget.offer != null)
+        if (widget.offer != null && !widget.fromScreenshot)
           TextButton(
             onPressed: () =>
                 Navigator.pop(context, const _EditResult.delete()),

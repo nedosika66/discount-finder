@@ -48,11 +48,17 @@ class OfferDraft {
     final program = programById(programId ?? fallbackProgram)!;
     final cashback = program.kind == ProgramKind.cardCashback ||
         program.kind == ProgramKind.referralCashback;
+    // Відсоток кешбеку в програмі без кешбеку — це знижка у відсотках.
+    final kind = cashback
+        ? BenefitType.cashbackPercent
+        : type == BenefitType.cashbackPercent
+            ? BenefitType.percentOff
+            : type ?? BenefitType.fixedOff;
     return Offer(
       id: id,
       programId: program.id,
       title: title,
-      type: cashback ? BenefitType.cashbackPercent : type ?? BenefitType.fixedOff,
+      type: kind,
       value: value ?? 0,
       storeIds: storeIds.isEmpty && program.storeId != null
           ? {program.storeId!}

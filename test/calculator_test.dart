@@ -51,6 +51,47 @@ void main() {
     expect(plan.steps.map((s) => s.offer.id), ['it-ktc', 'mono-el']);
   });
 
+  test('промокод магазину не діє на товар стороннього продавця', () {
+    const promo = Offer(
+      id: 'roz-200',
+      programId: 'uz',
+      title: 'ROZETKA −200 ₴',
+      type: BenefitType.fixedOff,
+      value: 200,
+      storeIds: {'rozetka'},
+    );
+    final wallet = Wallet(
+      enabledPrograms: {'uz', 'monobank'},
+      balances: const {},
+      offers: [promo, mono],
+    );
+    PriceOffer sold(SellerKind kind) => PriceOffer(
+          storeId: 'rozetka',
+          productTitle: 'Геймпад',
+          price: 1400,
+          category: 'electronics',
+          sellerKind: kind,
+        );
+    // Сам магазин: промокод і кешбек.
+    expect(calc.bestPlan(sold(SellerKind.store), wallet, today).payNow, 1200);
+    // Сторонній продавець: лише кешбек картки.
+    final partner = calc.bestPlan(sold(SellerKind.partner), wallet, today);
+    expect(partner.payNow, 1400);
+    expect(partner.steps.map((s) => s.offer.id), ['mono-el']);
+    // Продавця не видно: рахуємо, але інтерфейс попереджає.
+    expect(calc.bestPlan(sold(SellerKind.unknown), wallet, today).payNow, 1200);
+    // Якщо власник позначив, що промокод діє на всіх продавців.
+    final anySeller = Wallet(
+      enabledPrograms: {'uz'},
+      balances: const {},
+      offers: [
+        Offer.fromJson({...promo.toJson(), 'storeGoodsOnly': false}),
+      ],
+    );
+    expect(
+        calc.bestPlan(sold(SellerKind.partner), anySeller, today).payNow, 1200);
+  });
+
   test('вимкнена програма не враховується', () {
     final wallet = Wallet(
       enabledPrograms: {'monobank'},

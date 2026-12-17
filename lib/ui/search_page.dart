@@ -328,6 +328,7 @@ class PlanCard extends StatelessWidget {
               plan.priceOffer.productTitle,
               style: theme.textTheme.bodySmall,
             ),
+            ..._sellerNotes(theme),
             if (plan.steps.isNotEmpty) ...[
               const SizedBox(height: 8),
               for (var i = 0; i < plan.steps.length; i++)
@@ -375,6 +376,30 @@ class PlanCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Хто продає товар і чи діятимуть на нього промокоди магазину.
+  List<Widget> _sellerNotes(ThemeData theme) {
+    final p = plan.priceOffer;
+    final storeOnly = [
+      for (final s in plan.steps)
+        if (s.offer.onlyStoreGoods) s.offer.title,
+    ];
+    return [
+      if (p.sellerKind == SellerKind.partner)
+        Text(
+          'Продавець: ${p.seller ?? 'партнер магазину'}. Знижки, що діють '
+          'лише на товари самого магазину, тут не враховано.',
+          style: theme.textTheme.bodySmall,
+        ),
+      if (p.sellerKind == SellerKind.unknown && storeOnly.isNotEmpty)
+        Text(
+          'Перевірте продавця на сторінці товару: '
+          '${storeOnly.map((t) => '«$t»').join(', ')} діє лише на товари '
+          'самого магазину, не сторонніх продавців.',
+          style: TextStyle(color: theme.colorScheme.error),
+        ),
+    ];
   }
 
   /// Кнопки біля кроку: скопіювати промокод або відкрити посилання знижки.

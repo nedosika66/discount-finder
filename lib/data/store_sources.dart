@@ -84,6 +84,10 @@ abstract class HtmlSource implements PriceSource {
         .hasMatch(page.body?.text ?? '');
   }
 
+  /// Хто продає товари в цьому магазині. Маркетплейси, що не показують
+  /// продавця у видачі, — [SellerKind.unknown].
+  SellerKind get sellerKind => SellerKind.store;
+
   PriceOffer? offer(String? title, String? price, String? href) {
     final t = title?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
     final p = parsePrice(price);
@@ -94,6 +98,7 @@ abstract class HtmlSource implements PriceSource {
       price: p,
       category: 'electronics',
       url: base.resolve(href).toString(),
+      sellerKind: sellerKind,
     );
   }
 }
@@ -137,6 +142,19 @@ class RozetkaSource implements PriceSource {
     return [for (final id in ids) ?offers[id]];
   }
 
+  /// id продавця «Rozetka» — сама Rozetka. Решта, зокрема RozetkaEU
+  /// (товари з Польщі, на які не діють сертифікати й промокоди), — партнери.
+  static const _rozetkaSeller = 5;
+
+  static String? _seller(Map<String, dynamic> g) =>
+      (g['seller'] as Map?)?['title'] as String?;
+
+  static SellerKind _sellerKind(Map<String, dynamic> g) {
+    final id = g['seller_id'] ?? (g['seller'] as Map?)?['id'];
+    if (id is! num) return SellerKind.unknown;
+    return id == _rozetkaSeller ? SellerKind.store : SellerKind.partner;
+  }
+
   static List<int> parseIds(String body) {
     final data = (jsonDecode(body) as Map)['data'];
     if (data is! Map || data['goods'] is! List) {
@@ -162,6 +180,8 @@ class RozetkaSource implements PriceSource {
             price: (g['price'] as num).toDouble(),
             category: 'electronics',
             url: g['href'] as String?,
+            seller: _seller(g),
+            sellerKind: _sellerKind(g),
           ),
     };
   }
@@ -205,6 +225,9 @@ class ComfySource extends HtmlSource {
 
 class AlloSource extends HtmlSource {
   const AlloSource(super.client);
+
+  @override
+  SellerKind get sellerKind => SellerKind.unknown;
 
   @override
   String get storeId => 'allo';
@@ -279,6 +302,9 @@ class MoyoSource extends HtmlSource {
 /// Класи в Епіцентру випадкові, тож спираємося на data-атрибути й розмітку
 /// schema.org.
 class EpicentrSource extends HtmlSource {
+  @override
+  SellerKind get sellerKind => SellerKind.unknown;
+
   const EpicentrSource(super.client);
 
   @override

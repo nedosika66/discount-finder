@@ -120,6 +120,10 @@ class Offer {
   /// Слоти, з якими ця знижка НЕ поєднується.
   final Set<Slot> notCombinableWith;
 
+  /// Чи діє лише на товари, які продає сам магазин (не сторонні продавці
+  /// маркетплейса). Null — за замовчуванням, див. [onlyStoreGoods].
+  final bool? storeGoodsOnly;
+
   const Offer({
     required this.id,
     required this.programId,
@@ -137,7 +141,14 @@ class Offer {
     this.code,
     this.url,
     this.notCombinableWith = const {},
+    this.storeGoodsOnly,
   });
+
+  /// За замовчуванням промокоди й бонуси конкретних магазинів діють лише
+  /// на товари самого магазину, а кешбеки — на все.
+  bool get onlyStoreGoods =>
+      storeGoodsOnly ??
+      (storeIds.isNotEmpty && type != BenefitType.cashbackPercent);
 
   Slot slotFor(ProgramKind kind) {
     switch (type) {
@@ -173,6 +184,7 @@ class Offer {
         'code': code,
         'url': url,
         'notCombinableWith': notCombinableWith.map((s) => s.name).toList(),
+        if (storeGoodsOnly != null) 'storeGoodsOnly': storeGoodsOnly,
       };
 
   factory Offer.fromJson(Map<String, dynamic> j) => Offer(
@@ -197,10 +209,24 @@ class Offer {
           ...(j['notCombinableWith'] as List? ?? [])
               .map((s) => Slot.values.byName(s as String)),
         },
+        storeGoodsOnly: j['storeGoodsOnly'] as bool?,
       );
 }
 
 /// Пропозиція товару в магазині (результат пошуку цін).
+/// Хто продає товар. На маркетплейсах (Rozetka, Алло, Епіцентр) це може
+/// бути сторонній продавець, і промокоди магазину на такий товар не діють.
+enum SellerKind {
+  /// Сам магазин.
+  store,
+
+  /// Сторонній продавець (або окремий напрям магазину, як RozetkaEU).
+  partner,
+
+  /// Невідомо: магазин не показує продавця у видачі.
+  unknown,
+}
+
 class PriceOffer {
   final String storeId;
   final String productTitle;
@@ -208,12 +234,18 @@ class PriceOffer {
   final String category;
   final String? url;
 
+  /// Назва продавця, якщо магазин її показує.
+  final String? seller;
+  final SellerKind sellerKind;
+
   const PriceOffer({
     required this.storeId,
     required this.productTitle,
     required this.price,
     required this.category,
     this.url,
+    this.seller,
+    this.sellerKind = SellerKind.store,
   });
 
   PriceOffer withCategory(String category) => PriceOffer(
@@ -222,6 +254,8 @@ class PriceOffer {
         price: price,
         category: category,
         url: url,
+        seller: seller,
+        sellerKind: sellerKind,
       );
 }
 

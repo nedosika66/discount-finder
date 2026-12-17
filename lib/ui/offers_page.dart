@@ -300,6 +300,7 @@ class _OfferDialogState extends State<OfferDialog> {
   late Set<String> _stores;
   late Set<String> _categories;
   DateTime? _validUntil;
+  late bool _storeGoodsOnly;
   late final TextEditingController _title,
       _value,
       _minOrder,
@@ -318,6 +319,7 @@ class _OfferDialogState extends State<OfferDialog> {
     _stores = {...?o?.storeIds};
     _categories = {...?o?.categories};
     _validUntil = o?.validUntil;
+    _storeGoodsOnly = o?.storeGoodsOnly ?? true;
     String n(num? v) => v == null || v == 0 ? '' : '$v';
     _title = TextEditingController(text: o?.title ?? '');
     _value = TextEditingController(text: n(o?.value));
@@ -460,6 +462,15 @@ class _OfferDialogState extends State<OfferDialog> {
                 _chips('Магазини (нічого не вибрано — усі)', {
                   for (final s in stores) s.id: s.name,
                 }, _stores),
+                if (_storeGoodsOnlyApplies)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Лише на товари самого магазину'),
+                    subtitle: const Text('Не на товари сторонніх продавців '
+                        'маркетплейса (Rozetka, Алло, Епіцентр)'),
+                    value: _storeGoodsOnly,
+                    onChanged: (v) => setState(() => _storeGoodsOnly = v),
+                  ),
                 _chips(
                   'Категорії (нічого не вибрано — усі)',
                   categories,
@@ -565,6 +576,9 @@ class _OfferDialogState extends State<OfferDialog> {
     BenefitType.bonusPayment => 'Оплата частини покупки бонусами',
   };
 
+  bool get _storeGoodsOnlyApplies =>
+      _stores.isNotEmpty && _type != BenefitType.cashbackPercent;
+
   double? _d(TextEditingController c) =>
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
@@ -591,6 +605,7 @@ class _OfferDialogState extends State<OfferDialog> {
           : _redemption,
       code: _redemption == Redemption.code && code.isNotEmpty ? code : null,
       url: _redemption == Redemption.link && code.isNotEmpty ? code : null,
+      storeGoodsOnly: _storeGoodsOnlyApplies ? _storeGoodsOnly : null,
     );
     Navigator.pop(context, _EditResult.save(offer));
   }

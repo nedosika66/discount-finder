@@ -6,7 +6,12 @@
    "title": "Бездротовий геймпад Sony PlayStation Dualsense White для PS5/PS5 Pro/PS5 Digital Edition",
    "price": 2799,
    "old_price": 3499,
-   "sell_status": "available"
+   "sell_status": "available",
+   "seller_id": 5,
+   "seller": {
+    "id": 5,
+    "title": "Rozetka"
+   }
   },
   {
    "id": 266346021,
@@ -15,6 +20,31 @@
    "price": 800,
    "old_price": 900,
    "sell_status": "unavailable"
+  },
+  {
+   "id": 400000001,
+   "href": "https://rozetka.com.ua/ua/p400000001/",
+   "title": "Бездротовий геймпад Sony DualSense Midnight Black",
+   "price": 2599,
+   "old_price": 2999,
+   "sell_status": "available",
+   "seller_id": 21396,
+   "seller": {
+    "id": 21396,
+    "title": "toGame"
+   }
+  },
+  {
+   "id": 400000002,
+   "href": "https://rozetka.com.ua/ua/p400000002/",
+   "title": "Геймпад Sony DualSense Edge",
+   "price": 8999,
+   "sell_status": "limited",
+   "seller_id": 128603,
+   "seller": {
+    "id": 128603,
+    "title": "RozetkaEU"
+   }
   }
  ]
 }

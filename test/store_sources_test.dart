@@ -57,6 +57,32 @@ void main() {
     expect(o.productTitle, contains('Dualsense White'));
     expect(o.price, 2799);
     expect(o.url, contains('p223099897'));
+    expect(o.seller, 'Rozetka');
+    expect(o.sellerKind, SellerKind.store);
+  });
+
+  test('rozetka: сторонні продавці й RozetkaEU — партнери', () {
+    final all = RozetkaSource.parseDetails(fixture('rozetka_details.json'));
+    expect(all[400000001]!.seller, 'toGame');
+    expect(all[400000001]!.sellerKind, SellerKind.partner);
+    expect(all[400000002]!.seller, 'RozetkaEU');
+    expect(all[400000002]!.sellerKind, SellerKind.partner);
+  });
+
+  test('алло й епіцентр не показують продавця', () async {
+    final mock = MockClient((r) async => http.Response.bytes(
+        utf8.encode(fixture(
+            r.url.host == 'allo.ua' ? 'allo.html' : 'epicentr.html')),
+        200));
+    for (final s in [AlloSource(mock), EpicentrSource(mock)]) {
+      final offers = await s.search('dualsense');
+      expect(offers, isNotEmpty);
+      expect(offers.map((o) => o.sellerKind).toSet(), {SellerKind.unknown});
+    }
+    final moyo = await MoyoSource(MockClient((r) async =>
+            http.Response.bytes(utf8.encode(fixture('moyo.html')), 200)))
+        .search('x');
+    expect(moyo.first.sellerKind, SellerKind.store);
   });
 
   test('запит кодується, помилка одного магазину не ламає інші', () async {

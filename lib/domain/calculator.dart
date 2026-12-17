@@ -51,6 +51,7 @@ class Calculator {
       if (!wallet.enabledPrograms.contains(program.id)) continue;
       if (!o.isValidOn(day)) continue;
       if (o.storeIds.isNotEmpty && !o.storeIds.contains(price.storeId)) continue;
+      if (o.onlyStoreGoods && price.sellerKind == SellerKind.partner) continue;
       if (o.categories.isNotEmpty && !o.categories.contains(price.category)) {
         continue;
       }

@@ -3,16 +3,18 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/app_state.dart';
 import '../data/price_search.dart';
+import '../data/store_sources.dart';
 import '../domain/calculator.dart';
 import '../domain/catalog.dart';
 import '../domain/models.dart';
+import '../domain/product_matcher.dart';
 import 'format.dart';
 
 /// Пошук товару й рейтинг магазинів з урахуванням знижок.
+///
+/// Спершу показує знайдені товари, після вибору — магазини, де він є.
 class SearchPage extends StatefulWidget {
   final AppState state;
-
-  /// Джерела цін магазинів. Поки порожньо — ціни вводяться вручну.
   final List<PriceSource> sources;
 
   const SearchPage({super.key, required this.state, this.sources = const []});
@@ -22,41 +24,98 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
+  static const _pageSize = 20;
+
   final _query = TextEditingController();
   final _manual = {for (final s in stores) s.id: TextEditingController()};
   String _category = 'electronics';
   bool _loading = false;
-  List<PriceOffer> _found = [];
+
+  /// Запит, за яким показано результати. Null — ще не шукали.
+  String? _searched;
+  int _searchId = 0;
+  List<ProductGroup> _groups = [];
+  ProductGroup? _selected;
+  int _shown = _pageSize;
   Map<String, Object> _failed = {};
 
   late final _calc = Calculator(programs);
 
+  late final _manualStores = [
+    for (final s in stores)
+      if (!widget.sources.any((x) => x.storeId == s.id)) s,
+  ];
+
+  @override
+  void dispose() {
+    _query.dispose();
+    for (final c in _manual.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
   Future<void> _search() async {
     final q = _query.text.trim();
     if (q.isEmpty || widget.sources.isEmpty) return;
-    setState(() => _loading = true);
+    final id = ++_searchId;
+    setState(() {
+      _loading = true;
+      _groups = [];
+      _selected = null;
+      _shown = _pageSize;
+      _failed = {};
+      // Введені вручну ціни стосувалися попереднього товару.
+      if (_searched != null && _searched != q) _clearManual();
+      _searched = q;
+    });
     final r = await PriceSearch(widget.sources).search(q);
-    if (!mounted) return;
+    if (!mounted || id != _searchId) return;
     setState(() {
       _loading = false;
-      _found = r.offers;
+      _groups = groupOffers(q, r.offers);
       _failed = r.failedStores;
     });
   }
 
+  void _clearManual() {
+    for (final c in _manual.values) {
+      c.clear();
+    }
+  }
+
+  void _select(ProductGroup? group) => setState(() {
+        _selected = group;
+        _clearManual();
+      });
+
   List<PriceOffer> get _manualPrices => [
         for (final e in _manual.entries)
-          if (double.tryParse(e.value.text.trim().replaceAll(',', '.'))
-              case final p? when p > 0)
+          if (parsePrice(e.value.text) case final p?)
             PriceOffer(
               storeId: e.key,
-              productTitle: _query.text.trim().isEmpty
-                  ? 'Товар'
-                  : _query.text.trim(),
+              productTitle: _selected?.title ??
+                  (_query.text.trim().isEmpty ? 'Товар' : _query.text.trim()),
               price: p,
               category: _category,
             ),
       ];
+
+  /// Найвигідніший план у кожному магазині. Ціна, введена вручну, замінює
+  /// знайдену в тому ж магазині.
+  List<PurchasePlan> _plans(List<PriceOffer> found) {
+    final manual = _manualPrices;
+    final manualStores = {for (final p in manual) p.storeId};
+    final seen = <String>{};
+    return _calc
+        .rank([
+          for (final p in found)
+            if (!manualStores.contains(p.storeId)) p.withCategory(_category),
+          ...manual,
+        ], widget.state.wallet)
+        .where((p) => seen.add(p.priceOffer.storeId))
+        .toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,10 +123,8 @@ class _SearchPageState extends State<SearchPage> {
     return ListenableBuilder(
       listenable: widget.state,
       builder: (context, _) {
-        final prices = [..._found, ..._manualPrices];
-        final plans = prices.isEmpty
-            ? <PurchasePlan>[]
-            : _calc.rank(prices, widget.state.wallet);
+        final selected = _selected;
+        final plans = _plans(selected?.offers ?? const []);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -86,7 +143,11 @@ class _SearchPageState extends State<SearchPage> {
                         padding: EdgeInsets.all(12),
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : null,
+                    : IconButton(
+                        tooltip: 'Шукати',
+                        onPressed: _search,
+                        icon: const Icon(Icons.arrow_forward),
+                      ),
               ),
             ),
             const SizedBox(height: 8),
@@ -98,41 +159,6 @@ class _SearchPageState extends State<SearchPage> {
                   onSelected: (_) => setState(() => _category = c.key),
                 ),
             ]),
-            if (widget.sources.isEmpty) ...[
-              const SizedBox(height: 12),
-              Card(
-                color: theme.colorScheme.secondaryContainer,
-                child: const ListTile(
-                  leading: Icon(Icons.info_outline),
-                  title: Text('Автоматичний пошук цін ще не підключено'),
-                  subtitle: Text(
-                      'Поки що введіть ціни вручну — розрахунок знижок уже працює.'),
-                ),
-              ),
-              ExpansionTile(
-                title: const Text('Ціни в магазинах'),
-                initiallyExpanded: true,
-                children: [
-                  Wrap(spacing: 12, runSpacing: 8, children: [
-                    for (final s in stores)
-                      SizedBox(
-                        width: 160,
-                        child: TextField(
-                          controller: _manual[s.id],
-                          keyboardType: TextInputType.number,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText: s.name,
-                            suffixText: '₴',
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                  ]),
-                  const SizedBox(height: 12),
-                ],
-              ),
-            ],
             if (_failed.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -142,12 +168,92 @@ class _SearchPageState extends State<SearchPage> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
+            if (selected != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _select(null),
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('До списку товарів'),
+                ),
+              ),
+              Text(selected.title, style: theme.textTheme.titleLarge),
+            ],
+            _manualEntry(),
             const SizedBox(height: 12),
             for (var i = 0; i < plans.length; i++)
               PlanCard(plan: plans[i], place: i + 1),
+            if (selected == null && plans.isEmpty) ..._results(theme),
           ],
         );
       },
+    );
+  }
+
+  Widget _manualEntry() => ExpansionTile(
+        title: const Text('Ввести ціни вручну'),
+        subtitle: widget.sources.isEmpty || _manualStores.isEmpty
+            ? null
+            : Text('Не шукаємо автоматично: '
+                '${_manualStores.map((s) => s.name).join(', ')}'),
+        initiallyExpanded: widget.sources.isEmpty,
+        children: [
+          Wrap(spacing: 12, runSpacing: 8, children: [
+            for (final s in stores)
+              SizedBox(
+                width: 160,
+                child: TextField(
+                  controller: _manual[s.id],
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: s.name,
+                    suffixText: '₴',
+                    isDense: true,
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 12),
+        ],
+      );
+
+  List<Widget> _results(ThemeData theme) {
+    if (_searched == null || _loading) return const [];
+    if (_groups.isEmpty) {
+      return [
+        Text('За запитом «$_searched» нічого не знайдено. '
+            'Спробуйте коротший запит, напр. лише модель.'),
+      ];
+    }
+    return [
+      Text('Оберіть товар', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 8),
+      for (final g in _groups.take(_shown)) _groupTile(g),
+      if (_groups.length > _shown)
+        TextButton(
+          onPressed: () => setState(() => _shown += _pageSize),
+          child: Text('Показати ще (${_groups.length - _shown})'),
+        ),
+    ];
+  }
+
+  Widget _groupTile(ProductGroup g) {
+    final best = _plans(g.offers).first;
+    final names = {
+      for (final o in g.offers) storeById(o.storeId)?.name ?? o.storeId,
+    };
+    return Card(
+      child: ListTile(
+        title: Text(g.title),
+        subtitle: Text(names.join(', ')),
+        trailing: Text(
+          'від ${uah(best.effectivePrice)}',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        onTap: () => _select(g),
+      ),
     );
   }
 }
@@ -185,6 +291,7 @@ class PlanCard extends StatelessWidget {
                 ),
             ]),
           ]),
+          Text(plan.priceOffer.productTitle, style: theme.textTheme.bodySmall),
           if (plan.steps.isNotEmpty) ...[
             const SizedBox(height: 8),
             for (var i = 0; i < plan.steps.length; i++)

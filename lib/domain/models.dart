@@ -215,6 +215,14 @@ class PriceOffer {
     required this.category,
     this.url,
   });
+
+  PriceOffer withCategory(String category) => PriceOffer(
+        storeId: storeId,
+        productTitle: productTitle,
+        price: price,
+        category: category,
+        url: url,
+      );
 }
 
 /// Один крок у розбивці розрахунку.

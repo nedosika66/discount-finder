@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/app_state.dart';
+import 'data/price_search.dart';
+import 'data/store_sources.dart';
 import 'ui/offers_page.dart';
 import 'ui/programs_page.dart';
 import 'ui/search_page.dart';
@@ -9,13 +11,18 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState();
   await state.load();
-  runApp(DiscountFinderApp(state: state));
+  runApp(DiscountFinderApp(state: state, sources: defaultSources()));
 }
 
 class DiscountFinderApp extends StatelessWidget {
   final AppState state;
+  final List<PriceSource> sources;
 
-  const DiscountFinderApp({super.key, required this.state});
+  const DiscountFinderApp({
+    super.key,
+    required this.state,
+    this.sources = const [],
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -26,15 +33,16 @@ class DiscountFinderApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D5B)),
         useMaterial3: true,
       ),
-      home: HomeShell(state: state),
+      home: HomeShell(state: state, sources: sources),
     );
   }
 }
 
 class HomeShell extends StatefulWidget {
   final AppState state;
+  final List<PriceSource> sources;
 
-  const HomeShell({super.key, required this.state});
+  const HomeShell({super.key, required this.state, required this.sources});
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -52,7 +60,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      SearchPage(state: widget.state),
+      SearchPage(state: widget.state, sources: widget.sources),
       ProgramsPage(state: widget.state),
       OffersPage(state: widget.state),
     ];

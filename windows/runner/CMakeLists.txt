@@ -9,6 +9,7 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
+  "screen_text.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -30,10 +31,22 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
+# Коментарі у вихідних файлах — українською (UTF-8).
+target_compile_options(${BINARY_NAME} PRIVATE /utf-8)
+
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+
+# Розпізнавання тексту (Windows.Media.Ocr через C++/WinRT). Окрема бібліотека:
+# C++/WinRT потребує винятків і C++20, а стандартні налаштування їх вимикають.
+add_library(ocr STATIC "ocr.cpp")
+target_compile_features(ocr PRIVATE cxx_std_20)
+target_compile_options(ocr PRIVATE /W3 /EHsc /utf-8 /bigobj)
+target_compile_definitions(ocr PRIVATE "NOMINMAX" "WIN32_LEAN_AND_MEAN")
+target_link_libraries(ocr PRIVATE "windowsapp.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE ocr "windowsapp.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

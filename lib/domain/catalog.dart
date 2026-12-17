@@ -12,6 +12,27 @@ const stores = <Store>[
   Store(id: 'citrus', name: 'Цитрус', domain: 'ctrs.com.ua'),
 ];
 
+/// Як магазини називають у текстах: виписках, пропозиціях, скріншотах.
+final _storeNames = <String, RegExp>{
+  'rozetka': RegExp(r'rozetka|розетк'),
+  'comfy': RegExp(r'comfy|комф[іиi]'),
+  'allo': RegExp(r'(?<![\p{L}])(allo|алло)(?![\p{L}])', unicode: true),
+  'foxtrot': RegExp(r'foxtrot|ф?окстрот'),
+  'moyo': RegExp(r'(?<![\p{L}])(moyo|мойо)(?![\p{L}])', unicode: true),
+  'ktc': RegExp(r'(?<![\p{L}])(ktc|ктс)(?![\p{L}])', unicode: true),
+  'epicentr': RegExp(r'epicentr|еп[іиi][цuи]ентр|эпицентр'),
+  'citrus': RegExp(r'citrus|ctrs|ц?[иi1]трус'),
+};
+
+/// Магазини, згадані в тексті, у порядку каталогу.
+List<String> storesInText(String text) {
+  final t = text.toLowerCase();
+  return [
+    for (final e in _storeNames.entries)
+      if (e.value.hasMatch(t)) e.key,
+  ];
+}
+
 Store? storeById(String id) {
   for (final s in stores) {
     if (s.id == id) return s;

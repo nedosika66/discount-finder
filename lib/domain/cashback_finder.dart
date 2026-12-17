@@ -63,24 +63,9 @@ const mccCategories = <String, Set<int>>{
   },
 };
 
-/// Як магазини підписані у виписці.
-final _storeNames = <String, RegExp>{
-  'rozetka': RegExp(r'rozetka|розетка'),
-  'comfy': RegExp(r'comfy|комфі|комфи'),
-  'allo': RegExp(r'\ballo\b|алло'),
-  'foxtrot': RegExp(r'foxtrot|фокстрот'),
-  'moyo': RegExp(r'\bmoyo\b|мойо'),
-  'ktc': RegExp(r'\bktc\b|ктс'),
-  'epicentr': RegExp(r'epicentr|епіцентр|эпицентр'),
-  'citrus': RegExp(r'citrus|ctrs|цитрус'),
-};
-
 String? storeOf(StatementItem i) {
-  final text = '${i.description} ${i.counterName ?? ''}'.toLowerCase();
-  for (final e in _storeNames.entries) {
-    if (e.value.hasMatch(text)) return e.key;
-  }
-  return null;
+  final found = storesInText('${i.description} ${i.counterName ?? ''}');
+  return found.isEmpty ? null : found.first;
 }
 
 String? categoryOf(int mcc) {

@@ -1,5 +1,8 @@
 name: Build
 
+# Кожен пуш: тести й збірка Windows (zip + інсталятор в артефактах).
+# Тег vX.Y.Z (має збігатися з version у pubspec.yaml): ще й реліз на GitHub,
+# з якого встановлені програми беруть оновлення.
 on:
   push:
   workflow_dispatch:
@@ -54,3 +57,31 @@ jobs:
         with:
           name: discount-finder-installer
           path: build/installer/*.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Тег відповідає версії
+        run: |
+          version=$(sed -n 's/^version:[[:space:]]*\([0-9.]*\).*/\1/p' pubspec.yaml)
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "Тег ${GITHUB_REF_NAME}, а в pubspec.yaml версія $version" >&2
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Реліз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          [ -f "$notes" ] || notes=/dev/null
+          gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.zip \
+            --title "Вигідна покупка ${GITHUB_REF_NAME#v}" --notes-file "$notes"

@@ -337,8 +337,18 @@ class PlanCard extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          '${i + 1}) ${stepInstruction(plan.steps[i])}',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${i + 1}) ${stepInstruction(plan.steps[i])}'),
+                            if (plan.steps[i].offer.fromCatalog)
+                              Text(
+                                _catalogNote(plan.steps[i].offer),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.tertiary,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       ..._stepActions(context, plan.steps[i].offer),
@@ -376,6 +386,16 @@ class PlanCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Пропозиція з каталогу: її може не бути саме в цього користувача.
+  static String _catalogNote(Offer o) {
+    final program = programById(o.programId)?.name ?? o.programId;
+    return [
+      'Перевірте в «$program», чи є у вас ця пропозиція '
+          '(умови в каталозі перевірено ${date(o.catalogChecked!)}).',
+      if (o.note != null) o.note!,
+    ].join(' ');
   }
 
   /// Хто продає товар і чи діятимуть на нього промокоди магазину.

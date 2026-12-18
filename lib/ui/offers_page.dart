@@ -138,20 +138,7 @@ class OffersPage extends StatelessWidget {
     );
   }
 
-  String _describe(Offer o) {
-    final parts = <String>[
-      o.storeIds.isEmpty
-          ? 'усі магазини'
-          : o.storeIds.map((s) => storeById(s)?.name ?? s).join(', '),
-      if (o.categories.isNotEmpty)
-        o.categories.map((c) => categories[c] ?? c).join(', '),
-      if (o.minOrder > 0) 'від ${uah(o.minOrder)}',
-      if (o.pointsCost > 0)
-        '${o.pointsCost} ${programById(o.programId)?.pointsName ?? 'балів'}',
-      if (o.validUntil != null) 'до ${date(o.validUntil!)}',
-    ];
-    return parts.join(' · ');
-  }
+  String _describe(Offer o) => conditionsText(o);
 
   Future<void> _export(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: state.exportJson()));

@@ -101,6 +101,17 @@ class Offer {
   /// Мінімальна сума замовлення, грн.
   final double minOrder;
 
+  /// Максимальна ціна товару, на який діє знижка, грн (напр. «на товари
+  /// до 1000 ₴»).
+  final double? maxOrder;
+
+  /// Види товарів, на які діє (див. `productKinds` у каталозі), напр.
+  /// `accessories`. Порожньо — на будь-які.
+  final Set<String> productKinds;
+
+  /// Слова в назві товару, на які знижка не діє (бренди, типи товарів).
+  final List<String> excludes;
+
   /// Максимальна знижка або кешбек, грн.
   final double? maxBenefit;
 
@@ -124,6 +135,15 @@ class Offer {
   /// маркетплейса). Null — за замовчуванням, див. [onlyStoreGoods].
   final bool? storeGoodsOnly;
 
+  /// Для пропозицій зі спільного каталогу: коли умови востаннє перевірено.
+  /// Null — знижку додав сам користувач.
+  final DateTime? catalogChecked;
+
+  /// Умови й пояснення словами (з каталогу).
+  final String? note;
+
+  bool get fromCatalog => catalogChecked != null;
+
   const Offer({
     required this.id,
     required this.programId,
@@ -133,6 +153,9 @@ class Offer {
     this.storeIds = const {},
     this.categories = const {},
     this.minOrder = 0,
+    this.maxOrder,
+    this.productKinds = const {},
+    this.excludes = const [],
     this.maxBenefit,
     this.maxSharePercent = 100,
     this.pointsCost = 0,
@@ -142,7 +165,18 @@ class Offer {
     this.url,
     this.notCombinableWith = const {},
     this.storeGoodsOnly,
+    this.catalogChecked,
+    this.note,
   });
+
+  /// Чи діє знижка на товар з такою назвою (вид товару й винятки).
+  bool appliesToTitle(String title, Set<String> kinds) {
+    if (productKinds.isNotEmpty && !productKinds.any(kinds.contains)) {
+      return false;
+    }
+    final t = title.toLowerCase();
+    return !excludes.any((w) => t.contains(w.toLowerCase()));
+  }
 
   /// За замовчуванням промокоди й бонуси конкретних магазинів діють лише
   /// на товари самого магазину, а кешбеки — на все.
@@ -168,49 +202,63 @@ class Offer {
       validUntil == null || !day.isAfter(validUntil!);
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'programId': programId,
-        'title': title,
-        'type': type.name,
-        'value': value,
-        'storeIds': storeIds.toList(),
-        'categories': categories.toList(),
-        'minOrder': minOrder,
-        'maxBenefit': maxBenefit,
-        'maxSharePercent': maxSharePercent,
-        'pointsCost': pointsCost,
-        'validUntil': validUntil?.toIso8601String(),
-        'redemption': redemption.name,
-        'code': code,
-        'url': url,
-        'notCombinableWith': notCombinableWith.map((s) => s.name).toList(),
-        if (storeGoodsOnly != null) 'storeGoodsOnly': storeGoodsOnly,
-      };
+    'id': id,
+    'programId': programId,
+    'title': title,
+    'type': type.name,
+    'value': value,
+    'storeIds': storeIds.toList(),
+    'categories': categories.toList(),
+    'minOrder': minOrder,
+    if (maxOrder != null) 'maxOrder': maxOrder,
+    if (productKinds.isNotEmpty) 'productKinds': productKinds.toList(),
+    if (excludes.isNotEmpty) 'excludes': excludes,
+    'maxBenefit': maxBenefit,
+    'maxSharePercent': maxSharePercent,
+    'pointsCost': pointsCost,
+    'validUntil': validUntil?.toIso8601String(),
+    'redemption': redemption.name,
+    'code': code,
+    'url': url,
+    'notCombinableWith': notCombinableWith.map((s) => s.name).toList(),
+    if (storeGoodsOnly != null) 'storeGoodsOnly': storeGoodsOnly,
+    if (catalogChecked != null)
+      'checked': catalogChecked!.toIso8601String().substring(0, 10),
+    if (note != null) 'note': note,
+  };
 
   factory Offer.fromJson(Map<String, dynamic> j) => Offer(
-        id: j['id'] as String,
-        programId: j['programId'] as String,
-        title: j['title'] as String,
-        type: BenefitType.values.byName(j['type'] as String),
-        value: (j['value'] as num).toDouble(),
-        storeIds: {...(j['storeIds'] as List? ?? []).cast<String>()},
-        categories: {...(j['categories'] as List? ?? []).cast<String>()},
-        minOrder: (j['minOrder'] as num? ?? 0).toDouble(),
-        maxBenefit: (j['maxBenefit'] as num?)?.toDouble(),
-        maxSharePercent: (j['maxSharePercent'] as num? ?? 100).toDouble(),
-        pointsCost: (j['pointsCost'] as num? ?? 0).toInt(),
-        validUntil: j['validUntil'] == null
-            ? null
-            : DateTime.parse(j['validUntil'] as String),
-        redemption: Redemption.values.byName(j['redemption'] as String? ?? 'code'),
-        code: j['code'] as String?,
-        url: j['url'] as String?,
-        notCombinableWith: {
-          ...(j['notCombinableWith'] as List? ?? [])
-              .map((s) => Slot.values.byName(s as String)),
-        },
-        storeGoodsOnly: j['storeGoodsOnly'] as bool?,
-      );
+    id: j['id'] as String,
+    programId: j['programId'] as String,
+    title: j['title'] as String,
+    type: BenefitType.values.byName(j['type'] as String),
+    value: (j['value'] as num).toDouble(),
+    storeIds: {...(j['storeIds'] as List? ?? []).cast<String>()},
+    categories: {...(j['categories'] as List? ?? []).cast<String>()},
+    minOrder: (j['minOrder'] as num? ?? 0).toDouble(),
+    maxOrder: (j['maxOrder'] as num?)?.toDouble(),
+    productKinds: {...(j['productKinds'] as List? ?? []).cast<String>()},
+    excludes: [...(j['excludes'] as List? ?? []).cast<String>()],
+    maxBenefit: (j['maxBenefit'] as num?)?.toDouble(),
+    maxSharePercent: (j['maxSharePercent'] as num? ?? 100).toDouble(),
+    pointsCost: (j['pointsCost'] as num? ?? 0).toInt(),
+    validUntil: j['validUntil'] == null
+        ? null
+        : DateTime.parse(j['validUntil'] as String),
+    redemption: Redemption.values.byName(j['redemption'] as String? ?? 'code'),
+    code: j['code'] as String?,
+    url: j['url'] as String?,
+    notCombinableWith: {
+      ...(j['notCombinableWith'] as List? ?? []).map(
+        (s) => Slot.values.byName(s as String),
+      ),
+    },
+    storeGoodsOnly: j['storeGoodsOnly'] as bool?,
+    catalogChecked: j['checked'] == null
+        ? null
+        : DateTime.parse(j['checked'] as String),
+    note: j['note'] as String?,
+  );
 }
 
 /// Пропозиція товару в магазині (результат пошуку цін).
@@ -249,14 +297,14 @@ class PriceOffer {
   });
 
   PriceOffer withCategory(String category) => PriceOffer(
-        storeId: storeId,
-        productTitle: productTitle,
-        price: price,
-        category: category,
-        url: url,
-        seller: seller,
-        sellerKind: sellerKind,
-      );
+    storeId: storeId,
+    productTitle: productTitle,
+    price: price,
+    category: category,
+    url: url,
+    seller: seller,
+    sellerKind: sellerKind,
+  );
 }
 
 /// Один крок у розбивці розрахунку.

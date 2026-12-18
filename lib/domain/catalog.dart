@@ -49,6 +49,28 @@ const categories = <String, String>{
   'other': 'Інше',
 };
 
+/// Види товарів для умов на кшталт «лише на аксесуари». Визначаються
+/// за назвою товару.
+const productKindNames = <String, String>{'accessories': 'Аксесуари'};
+
+final _productKinds = <String, RegExp>{
+  'accessories': RegExp(
+    r'чохол|чехол|cover|case(?![\p{L}])|захисн\p{L}* скло|скло захисн|плівк|'
+    r'кабель|cable|заряд|адаптер|павербанк|power ?bank|тримач|ремінец|'
+    r'стилус|карта пам|флешк|флеш-накопичувач',
+    unicode: true,
+  ),
+};
+
+/// Види товару за назвою, напр. {'accessories'} для «Чохол для iPhone 16».
+Set<String> productKindsOf(String title) {
+  final t = title.toLowerCase();
+  return {
+    for (final e in _productKinds.entries)
+      if (e.value.hasMatch(t)) e.key,
+  };
+}
+
 /// Каталог програм лояльності. Користувач лише вмикає ті, що в нього є.
 const programs = <LoyaltyProgram>[
   LoyaltyProgram(
@@ -68,11 +90,7 @@ const programs = <LoyaltyProgram>[
     name: 'Нова пошта — кешбек у партнерів',
     kind: ProgramKind.referralCashback,
   ),
-  LoyaltyProgram(
-    id: 'itclub',
-    name: 'IT Club',
-    kind: ProgramKind.membership,
-  ),
+  LoyaltyProgram(id: 'itclub', name: 'IT Club', kind: ProgramKind.membership),
   LoyaltyProgram(
     id: 'pumb',
     name: 'ПУМБ — серця',

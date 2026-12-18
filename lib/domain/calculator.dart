@@ -1,3 +1,4 @@
+import 'catalog.dart';
 import 'models.dart';
 
 /// Що є в користувача: підключені програми, баланси балів і знижки.
@@ -23,7 +24,7 @@ class Calculator {
   final Map<String, LoyaltyProgram> programs;
 
   Calculator(Iterable<LoyaltyProgram> programs)
-      : programs = {for (final p in programs) p.id: p};
+    : programs = {for (final p in programs) p.id: p};
 
   /// Повертає плани покупки, від найдешевшого до найдорожчого.
   List<PurchasePlan> rank(
@@ -45,16 +46,21 @@ class Calculator {
   PurchasePlan bestPlan(PriceOffer price, Wallet wallet, DateTime day) {
     // Знижки, придатні для цього магазину й товару, згруповані за слотом.
     final bySlot = <Slot, List<Offer>>{for (final s in Slot.values) s: []};
+    final kinds = productKindsOf(price.productTitle);
     for (final o in wallet.offers) {
       final program = programs[o.programId];
       if (program == null) continue;
       if (!wallet.enabledPrograms.contains(program.id)) continue;
       if (!o.isValidOn(day)) continue;
-      if (o.storeIds.isNotEmpty && !o.storeIds.contains(price.storeId)) continue;
+      if (o.storeIds.isNotEmpty && !o.storeIds.contains(price.storeId)) {
+        continue;
+      }
       if (o.onlyStoreGoods && price.sellerKind == SellerKind.partner) continue;
       if (o.categories.isNotEmpty && !o.categories.contains(price.category)) {
         continue;
       }
+      if (o.maxOrder != null && price.price > o.maxOrder!) continue;
+      if (!o.appliesToTitle(price.productTitle, kinds)) continue;
       if (o.pointsCost > (wallet.balances[program.id] ?? 0)) continue;
       bySlot[o.slotFor(program.kind)]!.add(o);
     }
@@ -93,11 +99,7 @@ class Calculator {
       p.pointsSpent.values.fold(0, (a, b) => a + b);
 
   /// Рахує комбінацію знижок. Null, якщо комбінація недопустима.
-  PurchasePlan? _evaluate(
-    PriceOffer price,
-    List<Offer> chosen,
-    Wallet wallet,
-  ) {
+  PurchasePlan? _evaluate(PriceOffer price, List<Offer> chosen, Wallet wallet) {
     // Перевірка сумісності.
     final slots = {
       for (final o in chosen) o: o.slotFor(programs[o.programId]!.kind),
@@ -159,8 +161,7 @@ class Calculator {
       if (use <= 0) return null;
       toPay -= use;
       steps.add(Step(bonus, use));
-      points[bonus.programId] =
-          (points[bonus.programId] ?? 0) + use.ceil();
+      points[bonus.programId] = (points[bonus.programId] ?? 0) + use.ceil();
     }
 
     // 3. Кешбеки рахуються від суми, сплаченої грошима.

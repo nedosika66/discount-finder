@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:path_provider/path_provider.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +10,7 @@ import 'package:http/http.dart' as http;
 
 import 'data/app_state.dart';
 import 'data/monobank.dart';
+import 'data/offer_catalog.dart';
 import 'data/price_search.dart';
 import 'data/store_sources.dart';
 import 'data/updates.dart';
@@ -19,6 +24,19 @@ Future<void> main() async {
   final state = AppState();
   await state.load();
   final client = http.Client();
+  // Каталог пропозицій: одразу — вбудований або збережений, у фоні — свіжий.
+  final catalogs = CatalogLoader(
+    client,
+    dir: await getApplicationSupportDirectory(),
+  );
+  state.setCatalog(
+    await catalogs.local(await rootBundle.loadString('catalog/offers.json')),
+  );
+  unawaited(
+    catalogs.refresh(state.catalog).then((c) {
+      if (c != null) state.setCatalog(c);
+    }),
+  );
   runApp(
     DiscountFinderApp(
       state: state,

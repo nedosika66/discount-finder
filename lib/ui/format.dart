@@ -3,7 +3,10 @@ import 'package:intl/intl.dart';
 import '../domain/catalog.dart';
 import '../domain/models.dart';
 
-final _money = NumberFormat.decimalPatternDigits(locale: 'uk', decimalDigits: 0);
+final _money = NumberFormat.decimalPatternDigits(
+  locale: 'uk',
+  decimalDigits: 0,
+);
 final _date = DateFormat('dd.MM.yyyy');
 
 String uah(double v) => '${_money.format(v.round())} ₴';
@@ -21,6 +24,27 @@ String benefitText(Offer o) {
     case BenefitType.bonusPayment:
       return 'оплата бонусами до ${_num(o.maxSharePercent)}%';
   }
+}
+
+/// Умови знижки одним рядком: де, на що, від/до якої суми, скільки балів.
+String conditionsText(Offer o) {
+  final parts = <String>[
+    o.storeIds.isEmpty
+        ? 'усі магазини'
+        : o.storeIds.map((s) => storeById(s)?.name ?? s).join(', '),
+    if (o.categories.isNotEmpty)
+      o.categories.map((c) => categories[c] ?? c).join(', '),
+    if (o.productKinds.isNotEmpty)
+      'лише ${o.productKinds.map((k) => (productKindNames[k] ?? k).toLowerCase()).join(', ')}',
+    if (o.minOrder > 0) 'від ${uah(o.minOrder)}',
+    if (o.maxOrder != null) 'товари до ${uah(o.maxOrder!)}',
+    if (o.maxBenefit != null) 'не більше ${uah(o.maxBenefit!)}',
+    if (o.excludes.isNotEmpty) 'крім: ${o.excludes.join(', ')}',
+    if (o.pointsCost > 0)
+      '${o.pointsCost} ${programById(o.programId)?.pointsName ?? 'балів'}',
+    if (o.validUntil != null) 'до ${date(o.validUntil!)}',
+  ];
+  return parts.join(' · ');
 }
 
 String _num(double v) =>
@@ -41,9 +65,10 @@ String stepInstruction(Step s) {
       final how = switch (o.redemption) {
         Redemption.link => 'перейдіть у магазин за посиланням',
         Redemption.automatic => 'знижка застосується автоматично',
-        Redemption.code => o.code != null
-            ? 'введіть промокод ${o.code}'
-            : 'введіть промокод на сайті',
+        Redemption.code =>
+          o.code != null
+              ? 'введіть промокод ${o.code}'
+              : 'введіть промокод на сайті',
       };
       return '$get, $how: −${uah(s.amount)}';
     case BenefitType.bonusPayment:

@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "updated": "2026-12-18",
+  "about": "Спільний каталог пропозицій програм лояльності для «Вигідної покупки». Кожна пропозиція — з джерелом (source) і датою перевірки (checked). Формат полів — як у Offer.fromJson (lib/domain/models.dart); id без префікса «cat:».",
+  "offers": [
+    {
+      "id": "itclub-comfy-5",
+      "programId": "itclub",
+      "title": "Персональна знижка Comfy для учасників IT Club",
+      "type": "percentOff",
+      "value": 5,
+      "storeIds": ["comfy"],
+      "categories": ["electronics"],
+      "redemption": "automatic",
+      "excludes": ["apple", "iphone", "ipad", "macbook", "airpods", "dyson", "смартфон samsung", "смартфон xiaomi", "смартфон poco", "ssd", "жорсткий диск"],
+      "note": "Спершу залиште дані за посиланням у застосунку IT Club; знижка діє з наступного дня за номером телефону. Не діє на «Най-най КРАЩ», у кредит і оплату частинами, не поєднується з іншими акціями Comfy.",
+      "source": "https://itclubloyalty.com/lovy-personalni-znyzhky-vid-comfy/",
+      "checked": "2026-12-18"
+    },
+    {
+      "id": "rozetka-bonus-99",
+      "programId": "rozetka_club",
+      "title": "Оплата бонусними гривнями Rozetka",
+      "type": "bonusPayment",
+      "value": 0,
+      "maxSharePercent": 99,
+      "storeIds": ["rozetka"],
+      "redemption": "automatic",
+      "note": "Бонусними гривнями можна покрити до 99% ціни; точну суму Rozetka показує під час оформлення.",
+      "source": "https://rozetka.com.ua/ua/loyalty/",
+      "checked": "2026-12-18"
+    }
+  ]
+}

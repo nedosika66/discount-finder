@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../domain/calculator.dart';
 import '../domain/models.dart';
+import 'offer_catalog.dart';
 
 /// Стан користувача, що зберігається локально в JSON-файлі.
 class AppState extends ChangeNotifier {
@@ -13,15 +14,41 @@ class AppState extends ChangeNotifier {
   final Map<String, int> balances = {};
   final List<Offer> offers = [];
 
+  /// Пропозиції зі спільного каталогу (не зберігаються: беруться з файлу
+  /// каталогу при кожному запуску).
+  OfferCatalog catalog = OfferCatalog.empty;
+
+  /// Пропозиції каталогу, яких у користувача немає (id).
+  final Set<String> hiddenCatalogOffers = {};
+
   File? _file;
   Future<void>? _saving;
   bool _unsaved = false;
 
   Wallet get wallet => Wallet(
-        enabledPrograms: enabledPrograms,
-        balances: balances,
-        offers: offers,
-      );
+    enabledPrograms: enabledPrograms,
+    balances: balances,
+    offers: [
+      ...offers,
+      ...catalog.offers.where((o) => !hiddenCatalogOffers.contains(o.id)),
+    ],
+  );
+
+  /// Пропозиції каталогу для програми.
+  List<Offer> catalogOffersOf(String programId) => [
+    for (final o in catalog.offers)
+      if (o.programId == programId) o,
+  ];
+
+  void setCatalog(OfferCatalog c) {
+    catalog = c;
+    notifyListeners();
+  }
+
+  void setCatalogOfferAvailable(String id, bool available) {
+    available ? hiddenCatalogOffers.remove(id) : hiddenCatalogOffers.add(id);
+    _changed();
+  }
 
   Future<void> load({Directory? dir}) async {
     final base = dir ?? await getApplicationSupportDirectory();
@@ -32,11 +59,12 @@ class AppState extends ChangeNotifier {
   }
 
   String exportJson() => const JsonEncoder.withIndent('  ').convert({
-        'version': 1,
-        'enabledPrograms': enabledPrograms.toList(),
-        'balances': balances,
-        'offers': offers.map((o) => o.toJson()).toList(),
-      });
+    'version': 1,
+    'enabledPrograms': enabledPrograms.toList(),
+    'balances': balances,
+    'offers': offers.map((o) => o.toJson()).toList(),
+    'hiddenCatalogOffers': hiddenCatalogOffers.toList(),
+  });
 
   void importJson(String text, {bool save = true}) {
     final j = jsonDecode(text) as Map<String, dynamic>;
@@ -45,12 +73,21 @@ class AppState extends ChangeNotifier {
       ..addAll((j['enabledPrograms'] as List? ?? []).cast<String>());
     balances
       ..clear()
-      ..addAll((j['balances'] as Map? ?? {})
-          .map((k, v) => MapEntry(k as String, (v as num).toInt())));
+      ..addAll(
+        (j['balances'] as Map? ?? {}).map(
+          (k, v) => MapEntry(k as String, (v as num).toInt()),
+        ),
+      );
     offers
       ..clear()
-      ..addAll((j['offers'] as List? ?? [])
-          .map((o) => Offer.fromJson(o as Map<String, dynamic>)));
+      ..addAll(
+        (j['offers'] as List? ?? []).map(
+          (o) => Offer.fromJson(o as Map<String, dynamic>),
+        ),
+      );
+    hiddenCatalogOffers
+      ..clear()
+      ..addAll((j['hiddenCatalogOffers'] as List? ?? []).cast<String>());
     _changed(save: save);
   }
 
@@ -80,10 +117,14 @@ class AppState extends ChangeNotifier {
     final today = now ?? DateTime.now();
     final limit = today.add(Duration(days: days));
     return offers
-        .where((o) =>
-            o.validUntil != null &&
-            !o.validUntil!.isBefore(DateTime(today.year, today.month, today.day)) &&
-            !o.validUntil!.isAfter(limit))
+        .where(
+          (o) =>
+              o.validUntil != null &&
+              !o.validUntil!.isBefore(
+                DateTime(today.year, today.month, today.day),
+              ) &&
+              !o.validUntil!.isAfter(limit),
+        )
         .toList()
       ..sort((a, b) => a.validUntil!.compareTo(b.validUntil!));
   }

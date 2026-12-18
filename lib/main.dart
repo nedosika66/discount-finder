@@ -14,6 +14,7 @@ import 'data/offer_catalog.dart';
 import 'data/price_search.dart';
 import 'data/store_sources.dart';
 import 'data/updates.dart';
+import 'ui/deals_page.dart';
 import 'ui/offers_page.dart';
 import 'ui/programs_page.dart';
 import 'ui/search_page.dart';
@@ -105,6 +106,7 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _destinations = [
     (Icons.search, 'Пошук'),
+    (Icons.local_offer_outlined, 'Пропозиції'),
     (Icons.loyalty_outlined, 'Мої програми'),
     (Icons.confirmation_number_outlined, 'Мої знижки'),
   ];
@@ -113,6 +115,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = [
       SearchPage(state: widget.state, sources: widget.sources),
+      DealsPage(state: widget.state),
       ProgramsPage(state: widget.state, monobank: widget.monobank),
       OffersPage(state: widget.state),
     ];

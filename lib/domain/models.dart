@@ -142,6 +142,17 @@ class Offer {
   /// Умови й пояснення словами (з каталогу).
   final String? note;
 
+  /// Де діє, якщо це не магазин із пошуку цін: «Сільпо», «ОККО»,
+  /// кав'ярня… Для таких знижок ціни не шукаються, їх показує вкладка
+  /// «Пропозиції».
+  final String? merchant;
+
+  /// Група для перегляду, як у програмі: «Їжа та напої», «Транспорт»…
+  final String? group;
+
+  /// Місто, якщо пропозиція діє лише там.
+  final String? city;
+
   bool get fromCatalog => catalogChecked != null;
 
   const Offer({
@@ -167,6 +178,9 @@ class Offer {
     this.storeGoodsOnly,
     this.catalogChecked,
     this.note,
+    this.merchant,
+    this.group,
+    this.city,
   });
 
   /// Чи діє знижка на товар з такою назвою (вид товару й винятки).
@@ -225,6 +239,9 @@ class Offer {
     if (catalogChecked != null)
       'checked': catalogChecked!.toIso8601String().substring(0, 10),
     if (note != null) 'note': note,
+    if (merchant != null) 'merchant': merchant,
+    if (group != null) 'group': group,
+    if (city != null) 'city': city,
   };
 
   factory Offer.fromJson(Map<String, dynamic> j) => Offer(
@@ -258,6 +275,9 @@ class Offer {
         ? null
         : DateTime.parse(j['checked'] as String),
     note: j['note'] as String?,
+    merchant: j['merchant'] as String?,
+    group: j['group'] as String?,
+    city: j['city'] as String?,
   );
 }
 

@@ -29,9 +29,13 @@ String benefitText(Offer o) {
 /// Умови знижки одним рядком: де, на що, від/до якої суми, скільки балів.
 String conditionsText(Offer o) {
   final parts = <String>[
-    o.storeIds.isEmpty
-        ? 'усі магазини'
-        : o.storeIds.map((s) => storeById(s)?.name ?? s).join(', '),
+    if (o.merchant != null && o.storeIds.isEmpty)
+      o.merchant!
+    else
+      o.storeIds.isEmpty
+          ? 'усі магазини'
+          : o.storeIds.map((s) => storeById(s)?.name ?? s).join(', '),
+    if (o.city != null) o.city!,
     if (o.categories.isNotEmpty)
       o.categories.map((c) => categories[c] ?? c).join(', '),
     if (o.productKinds.isNotEmpty)

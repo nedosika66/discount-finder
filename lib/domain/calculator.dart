@@ -52,6 +52,8 @@ class Calculator {
       if (program == null) continue;
       if (!wallet.enabledPrograms.contains(program.id)) continue;
       if (!o.isValidOn(day)) continue;
+      // Знижка в іншому закладі (Сільпо, ОККО…) — не для магазинів пошуку.
+      if (o.merchant != null && o.storeIds.isEmpty) continue;
       if (o.storeIds.isNotEmpty && !o.storeIds.contains(price.storeId)) {
         continue;
       }

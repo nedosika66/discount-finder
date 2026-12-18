@@ -167,7 +167,11 @@ class _CatalogOffers extends StatelessWidget {
             onChanged: on
                 ? (v) => state.setCatalogOfferAvailable(o.id, v ?? false)
                 : null,
-            title: Text('${o.title} (${benefitText(o)})'),
+            title: Text(
+              o.value > 0 || o.type == BenefitType.bonusPayment
+                  ? '${o.merchant == null ? '' : '${o.merchant} — '}${o.title} (${benefitText(o)})'
+                  : '${o.merchant == null ? '' : '${o.merchant} — '}${o.title}',
+            ),
             subtitle: Text(
               [
                 conditionsText(o),

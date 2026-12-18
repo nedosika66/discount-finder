@@ -320,7 +320,12 @@ class _OfferDialogState extends State<OfferDialog> {
     _categories = {...?o?.categories};
     _validUntil = o?.validUntil;
     _storeGoodsOnly = o?.storeGoodsOnly ?? true;
-    String n(num? v) => v == null || v == 0 ? '' : '$v';
+    // 15.0 → «15», 2.5 → «2.5».
+    String n(num? v) => v == null || v == 0
+        ? ''
+        : v == v.roundToDouble()
+        ? '${v.toInt()}'
+        : '$v';
     _title = TextEditingController(text: o?.title ?? '');
     _value = TextEditingController(text: n(o?.value));
     _minOrder = TextEditingController(text: n(o?.minOrder));
@@ -466,8 +471,10 @@ class _OfferDialogState extends State<OfferDialog> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Лише на товари самого магазину'),
-                    subtitle: const Text('Не на товари сторонніх продавців '
-                        'маркетплейса (Rozetka, Алло, Епіцентр)'),
+                    subtitle: const Text(
+                      'Не на товари сторонніх продавців '
+                      'маркетплейса (Rozetka, Алло, Епіцентр)',
+                    ),
                     value: _storeGoodsOnly,
                     onChanged: (v) => setState(() => _storeGoodsOnly = v),
                   ),

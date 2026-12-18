@@ -52,6 +52,8 @@ void main() {
     expect(find.textContaining('Перевірте поля'), findsOneWidget);
     expect(find.text('Видалити'), findsNothing);
     expect(find.widgetWithText(TextFormField, 'COMFY-UZ200'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '200'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '2000'), findsOneWidget);
 
     await tester.tap(find.text('Зберегти'));
     await tester.pumpAndSettle();
